@@ -1298,7 +1298,7 @@ ULONG ShEffectiveExitStyle(VOID)
     if (ShExitStyle < EXIT_STYLES) return ShExitStyle;
     switch (ShStyle) {
     case STYLE_FLUENT:  return EXIT_FLUENT;
-    case STYLE_METRO:   return EXIT_METRO10;
+    case STYLE_METRO:   return ShLook == LOOK_METRO10 ? EXIT_METRO10 : EXIT_METRO8;
     case STYLE_LUNA:    return EXIT_XP;
     case STYLE_CLASSIC: return EXIT_CLASSIC;
     default:            return EXIT_METRO8;     /* ApexOS Touch: the Metro update's, with Aero and Basic */

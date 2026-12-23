@@ -50,8 +50,8 @@ static int Section(ULONG t)         /* 0 My Themes, 1 Aero Themes, 2 Basic and H
 {
     if (t >= SH_THEME_COUNT || !ShThemes[t].Name) return -1;
     if (ShThemes[t].Custom) return 0;
-    if (t == 0 || t == SH_CLASSIC_THEME) return 2;
-    if (ShThemes[t].Style == STYLE_AERO && !ShThemes[t].Basic && !ShThemes[t].Plus) return 1;
+    if (t == SH_CLASSIC_THEME) return 2;
+    if (ShThemes[t].Style == STYLE_METRO && !ShThemes[t].Plus) return 1;          /* ApexOS Touch: its Metro themes */
     return -1;
 }
 static int Listed(ULONG *Out, int *Sec)
@@ -103,7 +103,7 @@ static VOID LoadThumbs(VOID)
     }
 }
 
-static BOOLEAN IsGlass(ULONG t) { return t < SH_THEME_COUNT && ShThemes[t].Name && ShThemes[t].Style == STYLE_AERO && !ShThemes[t].Basic && !ShThemes[t].Custom; }
+static BOOLEAN IsGlass(ULONG t) { return t < SH_THEME_COUNT && ShThemes[t].Name && (ShThemes[t].Style == STYLE_AERO || ShThemes[t].Style == STYLE_METRO) && !ShThemes[t].Basic && !ShThemes[t].Custom; }
 static int GlassCount(VOID) { int n = 0; for (ULONG t = 0; t < SH_THEME_COUNT && n < 10; t++) if (IsGlass(t)) n++; return n; }
 static ULONG GlassTheme(int i) { for (ULONG t = 0; t < SH_THEME_COUNT; t++) if (IsGlass(t) && i-- == 0) return t; return SH_AERO_THEME; }
 
@@ -160,8 +160,8 @@ static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
         if (IntersectRect(&gc, &clip, &gi)) {
             GdiSetClip(s, &gc);
             ULONG l[SH_THEME_COUNT]; int sec[SH_THEME_COUNT], n = Listed(l, sec);
-            BOOLEAN capable = ShAeroCapable(NULL, 0);
-            static PCSTR const secName[3] = { "My Themes", "Aero Themes", "Basic and High Contrast Themes" };
+            BOOLEAN capable = TRUE;                     /* ApexOS Touch: the Metro themes run anywhere */
+            static PCSTR const secName[3] = { "My Themes", "ApexOS Touch Themes", "Basic and High Contrast Themes" };
             for (int k = 0; k < n; k++) {
                 LONG hy = -1;
                 RECT r = TileOf(g, k, sec, &hy);
@@ -232,7 +232,7 @@ static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
     Link(s, m.left + 24, m.top + 24, "< Personalization", w->Hot == VP_BACK, Apxw.FontUi);
     BOOLEAN glass = IsGlass(Chosen);
     CHAR why[120];
-    BOOLEAN capable = ShAeroCapable(why, sizeof(why));
+    BOOLEAN capable = TRUE; why[0] = 0;              /* ApexOS Touch: no Aero requirements */
     if (glass) {
         FontDraw(s, ShHeadingFont(), m.left + 24, m.top + 62, "Window Color and Appearance", head);
         FontDraw(s, Apxw.FontUi, m.left + 24, m.top + 78, "You can change the color of your windows, Start menu and taskbar. Pick one of the available colors:", ink);
@@ -253,14 +253,14 @@ static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
     } else {
         FontDraw(s, ShHeadingFont(), m.left + 24, m.top + 62, "Appearance Settings", head);
         FontDraw(s, Apxw.FontUi, m.left + 24, m.top + 82, "Color scheme:", ink);
-        static PCSTR const names[3] = { "ApexOS Aero", "ApexOS Basic", "ApexOS Classic" };
-        ULONG themes[3] = { SH_AERO_THEME, 0, SH_CLASSIC_THEME };
+        static PCSTR const names[3] = { "ApexOS Touch", "ApexOS Touch Dark", "ApexOS Classic" };
+        ULONG themes[3] = { 0, 1, SH_CLASSIC_THEME };
         RECT box = MakeRect(m.left + 24, m.top + 90, 320, 3 * 24 + 4);
         Cl99Sunken(s, box, RGB(255, 255, 255));
         for (int i = 0; i < 3; i++) {
             RECT r = SchemeRect(c, i);
-            BOOLEAN on = Chosen == themes[i] || (i == 0 && IsGlass(Chosen));
-            BOOLEAN en = i != 0 || capable;
+            BOOLEAN on = Chosen == themes[i];
+            BOOLEAN en = TRUE;
             if (on) GdiFillRect(s, MakeRect(r.left + 2, r.top + 2, r.right - r.left - 4, r.bottom - r.top - 2), RGB(51, 153, 255));
             FontDraw(s, Apxw.FontUi, r.left + 8, r.top + 17, names[i], on ? RGB(255, 255, 255) : en ? ink : RGB(160, 160, 160));
         }
@@ -334,7 +334,7 @@ static VOID OpenColor(VOID)
 /* a theme in the gallery: everything at once, and kept */
 static VOID PickTheme(PSHWINDOW w, ULONG t)
 {
-    if (Section(t) == 1 && !ShAeroCapable(NULL, 0)) {
+    if (FALSE) {                                    /* ApexOS Touch: no Aero requirements to meet */
         CHAR why[120];
         ShAeroCapable(why, sizeof(why));
         ShMessageBox(w, "Personalization", why[0] ? why : "Aero themes need a graphics adapter that can show glass.", MB_ICON_INFO, NULL, 0, 0, 0, NULL, NULL);
@@ -377,8 +377,7 @@ static VOID Click(PSHWINDOW w, int id, LONG x, LONG y, BOOLEAN Dbl)
     else if (id == VP_CLASSICLINK) { DisplayOpenAt(3); return; }
     else if (id >= VP_SCHEME && id < VP_SCHEME + 3) {
         int i = id - VP_SCHEME;
-        if (i == 0 && !ShAeroCapable(NULL, 0)) { ShDing(); return; }
-        Use(i == 0 ? SH_AERO_THEME : i == 1 ? 0 : SH_CLASSIC_THEME);
+        Use(i == 0 ? 0 : i == 1 ? 1 : SH_CLASSIC_THEME);
     }
     ShInvalidateWindow(w);
 }
@@ -405,11 +404,10 @@ static VOID Key(PSHWINDOW w, PKEY_EVENT k)
         ClampGal(c);
     }
     else if (Page && !IsGlass(Chosen) && k->E0 && (k->Code == 0x48 || k->Code == 0x50)) {   /* up/down the colour schemes */
-        int i = Chosen == SH_CLASSIC_THEME ? 2 : 1;
+        int i = Chosen == SH_CLASSIC_THEME ? 2 : Chosen == 1 ? 1 : 0;
         i += k->Code == 0x48 ? -1 : 1;
         if (i < 0 || i > 2) return;
-        if (i == 0 && !ShAeroCapable(NULL, 0)) { ShDing(); return; }
-        Use(i == 0 ? SH_AERO_THEME : i == 1 ? 0 : SH_CLASSIC_THEME);
+        Use(i == 0 ? 0 : i == 1 ? 1 : SH_CLASSIC_THEME);
     }
     ShInvalidateWindow(w);
 }

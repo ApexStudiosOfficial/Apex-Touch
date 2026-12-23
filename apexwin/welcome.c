@@ -47,7 +47,7 @@ static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
         RtlZeroMemory(&m, sizeof(m));
         ApxwQueryModes(&m);
         _snprintf(t, sizeof(t), "%u MB of memory    %s%s", MmStatistics.InstalledMegabytes, Apxw.Video.AdapterName,
-                  ShAeroCapable(NULL, 0) ? "" : "    (ApexOS Basic)");
+                  "");
         FontDrawFit(s, Apxw.FontUi, c.left + 110, c.top + 88, t, ink, c.right - c.left - 130);
         _snprintf(t, sizeof(t), "Computer name: %s", ShComputerName[0] ? ShComputerName : "APEXOS-PC");
         FontDraw(s, Apxw.FontUi, c.left + 110, c.top + 106, t, ink);

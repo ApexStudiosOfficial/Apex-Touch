@@ -1735,7 +1735,7 @@ def make_theme_wallpapers(web):
         save_apxi(np.concatenate([arr, np.ones((120, 160, 1), np.float32)], -1), out)
     # the boot screens' copy (a boot module, read before the picture codecs run): a BMP
     _cover(Image.open(os.path.join(src, 'LIGHT.jpg')).convert('RGB'), 1024, 768).save(os.path.join(web, 'AURORA.BMP'), format='BMP')
-    for old in ('AURORA', 'MEADOW', 'LAGOON', 'SUNSET', 'MIDNIGHT', 'ECO', 'LUMEN', 'PEAKS', 'LEAVES', 'SKYLINE', 'DUNES', 'PETALS', 'BLOOMD', 'BLOOML', 'METROL', 'METROD', 'LUNAB', 'LUNAG', 'LUNAS', 'CLASSIC'):
+    for old in ('AURORA', 'MEADOW', 'LAGOON', 'SUNSET', 'MIDNIGHT', 'ECO', 'LUMEN', 'PEAKS', 'LEAVES', 'SKYLINE', 'DUNES', 'PETALS', 'BLOOMD', 'BLOOML', 'LUNAB', 'LUNAG', 'LUNAS', 'CLASSIC'):
         for ext in ('.BMP', '.JPG'):
             if old == 'AURORA' and ext == '.BMP': continue      # the boot copy keeps its name (now ApexOS Touch's picture)
             q = os.path.join(web, old + ext)

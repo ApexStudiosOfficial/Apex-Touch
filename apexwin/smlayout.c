@@ -1488,6 +1488,7 @@ static ULONG W8Back(VOID)
     if (ShAppearance.StartCustom) return ShAppearance.StartColor | 0xFF000000;
     return ShDark ? Mix(W8Accent(), RGB(12, 10, 16), 200) : Mix(W8Accent(), RGB(255, 255, 255), 214);
 }
+ULONG SmWin8Background(VOID) { return W8Back(); }       /* ApexOS Touch: PC settings' left side matches it */
 static BOOLEAN W8DarkBack(VOID)                         /* white writing on it */
 {
     ULONG b = W8Back();
@@ -1568,6 +1569,7 @@ static VOID W8EnsureTiles(VOID)
             { "*desktop", TS_WIDE, 0 }, { "explorer.exe", TS_MEDIUM, 0 }, { "iexplore.exe", TS_MEDIUM, 0 },
             { "timedate.cpl", TS_WIDE, 0 }, { "mspaint.exe", TS_MEDIUM, 0 }, { "notepad.exe", TS_SMALL, 0 },
             { "cmd.exe", TS_SMALL, 0 }, { "control.exe", TS_SMALL, 0 }, { "taskmgr.exe", TS_SMALL, 0 },
+            { "pcsettings.exe", TS_MEDIUM, 0 },                 /* ApexOS Touch: PC settings */
             { "photos.exe", TS_WIDE, 1 }, { "wmplayer.exe", TS_MEDIUM, 1 }, { "ehshell.exe", TS_MEDIUM, 1 },
             { "sol.exe", TS_MEDIUM, 1 }, { "winmine.exe", TS_SMALL, 1 }, { "pinball.exe", TS_SMALL, 1 },
             { "apexzip.exe", TS_SMALL, 1 }, { "msinfo32.exe", TS_SMALL, 1 },

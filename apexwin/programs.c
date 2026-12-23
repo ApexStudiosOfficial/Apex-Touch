@@ -79,6 +79,7 @@ static const SH_PROGRAM BuiltIn[] = {
     { "Connect to a Network", "netconnect", "Wired and wireless networks in range: connect or disconnect", &ShIcons.Network, NULL, OpenNetChooser, PC_MAIN, FALSE },
     { "Apex Defender", "apexsec.exe", "Protection against viruses and spyware: scans, quarantine, real-time protection", &ShIcons.Security, &SecurityWindow, NULL, PC_SYSTEM, FALSE },
     { "System Restore", "rstrui.exe", "Undo system changes with a restore point", &ShIcons.CPanel, &SystemRestoreWindow, NULL, PC_SYSTEM, FALSE },
+    { "PC settings", "pcsettings.exe", "Personalize your PC, and change its everyday settings", &ShIcons.CPanel, &PcSettingsWindow, NULL, PC_MAIN, FALSE },
     { "About ApexOS Touch", "apxver.exe", "The version of ApexOS Touch, and who it's licensed to", &ShIcons.Pc, &ApxVerWindow, NULL, PC_SYSTEM, FALSE },
     { "System Information", "msinfo32.exe", "Your computer's hardware and status", &ShIcons.Pc, NULL, OpenSystem, PC_SYSTEM, FALSE },
     { "Control Panel", "control.exe", "Display, background, sounds, taskbar...", &ShIcons.CPanel, &ControlPanelWindow, NULL, PC_MAIN, FALSE },

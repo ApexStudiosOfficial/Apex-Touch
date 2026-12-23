@@ -895,7 +895,7 @@ VOID StyDrawStart(PSURFACE s, RECT r, BOOLEAN Hot, BOOLEAN Open)
         /* Windows 10's: a white logo on the bar, the button lit up in the accent when pointed at */
         if (Hot || Open) GdiFillRect(s, r, Open ? (ShColors.Accent | 0xFF000000) : ARGB(50, 255, 255, 255));
         LONG isz = MIN(h - 14, 22);
-        GdiDrawImageScaled(s, Logo(Hot && !Open ? LG_METROH : LG_METRO), MakeRect((r.left + r.right - isz) / 2, (r.top + r.bottom - isz) / 2, isz, isz), 255);
+        GdiDrawImageScaled(s, Logo(LG_METRO), MakeRect((r.left + r.right - isz) / 2, (r.top + r.bottom - isz) / 2, isz, isz), 255);   /* ApexOS Touch: the plain white logo, always */
         return;
     }
     default: {

@@ -119,9 +119,9 @@ extern BOOLEAN ShDark;
 
 #define SH_BUILTIN_THEMES 12     /* Apex99: Classic Y2K and the Desktop Themes from Apex Plus 97 */
 #define SH_THEME_COUNT 40       /* the built-in ones, then slots for installed custom themes (empty: Name NULL) */
-#define SH_DEFAULT_THEME 0      /* ApexOS Touch: ApexOS Basic (Aero needs the hardware for it) */
+#define SH_DEFAULT_THEME 0      /* ApexOS Touch: the ApexOS Touch theme (Metro) */
 #define SH_CLASSIC_THEME 7      /* ApexOS Classic: Setup's wizards keep it */
-#define SH_AERO_THEME 1         /* Aero Aurora */
+#define SH_AERO_THEME 0         /* ApexOS Touch: no Aero - the ApexOS Touch theme */
 BOOLEAN ShAeroCapable(PCHAR Why, ULONG Size);   /* ApexOS Touch: whether this computer can show Aero (shell.c) */
 extern APX_THEME ShThemes[SH_THEME_COUNT];
 
@@ -1006,6 +1006,11 @@ typedef struct _SH_APPEARANCE {
 enum { SP_LINES, SP_CIRCLES, SP_SQUARES, SP_NONE, SP_COUNT };
 extern const PCSTR ShStartPatterns[SP_COUNT];
 VOID    SmWin8PaintPreview(PSURFACE s, RECT r);      /* smlayout.c: a little Start screen, for Window Color */
+ULONG   SmWin8Background(VOID);                     /* smlayout.c: the Start screen's background colour */
+/* pcsettings.c (ApexOS Touch): PC settings, Windows 8's full-screen settings */
+extern SHWINDOW PcSettingsWindow;
+VOID    PcSettingsInitialize(VOID);
+VOID    PcSettingsLeave(VOID);
 BOOLEAN ShMetro8(VOID);                             /* Metro Light or Dark (Windows 8's look), not Metro 2015 */
 BOOLEAN ShWallpaperLocked(VOID);                     /* shell.c: Enterprise keeps the ApexOS background (Milestone 38) */
 extern SH_APPEARANCE ShAppearance;

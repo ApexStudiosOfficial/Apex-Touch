@@ -28,13 +28,16 @@
 #define MENU_H          21              /* (where the old menus pop up from) */
 #define TB_H            38
 #define ADDR_H          27
-#define NAVBAR_H        40
-#define CMDBAR_H        30
-#define CMD_H           (NAVBAR_H + CMDBAR_H)
+#define NAVBAR_H        36              /* ApexOS Touch: Windows 8's address row - Back, Forward, Up, the address, Refresh, Search */
+#define CMDBAR_H        0               /* (Vista's command bar: the ribbon took its place) */
+#define RIBTAB_H        25              /* the ribbon's tabs: File, Home, Share, View (Computer at Computer) */
+#define RIBBODY_H       92              /* the open tab's groups of buttons */
+#define RIB_H           (RIBTAB_H + (Ex && Ex->RibMin ? 0 : RIBBODY_H))
+#define CMD_H           (RIB_H + NAVBAR_H)
 #define NAV_W           190
 #define WV_W            224
 #define DETAILS_H       0
-#define STATUS_H        64              /* the Details pane */
+#define STATUS_H        24              /* ApexOS Touch: Windows 8's status bar - how many items, how many picked */
 #define ROW_H           22
 #define HDR_H           22
 #define CELL_W          96
@@ -53,6 +56,9 @@ enum {
     EL_INIT = 120,              /* + uninitialized disk index */
     EL_TASK = 170,              /* + ApexOS 2003's task pane link */
     EL_CRUMB = 185,             /* + the breadcrumb's part (ApexOS Touch) */
+    EL_RIBTAB = 130,            /* + the ribbon's tab (ApexOS Touch) - 130..133 */
+    EL_RIBMIN = 134,            /* the ribbon's minimize arrow */
+    EL_RIB = 136,               /* + the open tab's button (up to RIB_MAXBTN) - 136..159 */
     EL_ITEM = 200,              /* + entry index */
 };
 enum { VIEW_ICONS, VIEW_DETAILS, VIEW_THUMBS, VIEW_FILMSTRIP };   /* ApexOS Touch: Thumbnails and Filmstrip, like XP */
@@ -136,6 +142,10 @@ typedef struct _EXPLORER {
     /* ApexOS Touch: the search box (it narrows the folder to the names with what's typed) */
     SH_EDIT Find;
     BOOLEAN FindFocus;
+    /* ApexOS Touch: the ribbon */
+    int RibTab;                             /* 1 Home (Computer at Computer), 2 Share, 3 View; File is a menu */
+    BOOLEAN RibMin;                         /* minimized: only the tabs show (a tab opens it again) */
+    BOOLEAN NoNav;                          /* View > Navigation pane turned off */
 } EXPLORER;
 static EXPLORER Explorers[MAX_EXPLORERS];
 static SHWINDOW MoreWindows[MAX_EXPLORERS - 1];
@@ -898,7 +908,7 @@ static VOID InitDiskThread(PVOID Ctx)
 /* ------------------------------------------------------------ layout */
 static RECT CmdRect(RECT c) { return MakeRect(c.left, c.top, c.right - c.left, CMD_H); }
 /* the left: the Folders bar when it's on, else the Web View panel (when the window is wide enough) */
-static LONG LeftW(RECT c) { return c.right - c.left >= 520 ? NAV_W : 0; }      /* ApexOS Touch: the navigation pane */
+static LONG LeftW(RECT c) { return c.right - c.left >= 520 && !Ex->NoNav ? NAV_W : 0; }      /* ApexOS Touch: the navigation pane */
 static BOOLEAN WebView(RECT c) { UNREFERENCED_PARAMETER(c); return FALSE; }
 static RECT NavRect(RECT c) { return (RECT){ c.left, c.top + CMD_H, c.left + LeftW(c), c.bottom - STATUS_H }; }
 /* ApexOS Touch: a library (Documents, Music, Pictures, Videos) has Windows 7's heading over its files */
@@ -935,12 +945,13 @@ static RECT CmdButton(RECT c, int Id)
     return MakeRect(0, 0, 0, 0);                    /* (New Folder, New File, Rename: in the File menu) */
 }
 
-static RECT AddrBarRect(RECT c) { return MakeRect(c.left, c.top, c.right - c.left, NAVBAR_H); }
-static RECT BackOrbRect(RECT c) { return MakeRect(c.left + 6, c.top + 6, 28, 28); }
-static RECT FwdOrbRect(RECT c) { return MakeRect(c.left + 36, c.top + 8, 24, 24); }
+static RECT AddrBarRect(RECT c) { return MakeRect(c.left, c.top + RIB_H, c.right - c.left, NAVBAR_H); }
+static RECT BackOrbRect(RECT c) { return MakeRect(c.left + 4, c.top + RIB_H + 6, 24, 24); }
+static RECT FwdOrbRect(RECT c) { return MakeRect(c.left + 28, c.top + RIB_H + 6, 24, 24); }
+static RECT UpRect(RECT c) { return MakeRect(c.left + 56, c.top + RIB_H + 6, 24, 24); }
 static LONG SearchW(RECT c) { return MIN(220L, MAX(120L, (c.right - c.left) / 4)); }
-static RECT SearchBoxRect(RECT c) { return MakeRect(c.right - 8 - SearchW(c), c.top + 8, SearchW(c), 24); }
-static RECT AddressRect(RECT c) { RECT sb = SearchBoxRect(c); return (RECT){ c.left + 70, c.top + 8, sb.left - 8 - 26, c.top + 32 }; }
+static RECT SearchBoxRect(RECT c) { return MakeRect(c.right - 8 - SearchW(c), c.top + RIB_H + 6, SearchW(c), 24); }
+static RECT AddressRect(RECT c) { RECT sb = SearchBoxRect(c); return (RECT){ c.left + 86, c.top + RIB_H + 6, sb.left - 6 - 26, c.top + RIB_H + 30 }; }
 static RECT GoRect(RECT c) { RECT a = AddressRect(c); return (RECT){ a.right, a.top, a.right + 26, a.bottom }; }
 static RECT CmdBarRect(RECT c) { return MakeRect(c.left, c.top + NAVBAR_H, c.right - c.left, CMDBAR_H); }
 static RECT OrganizeRect(RECT c) { RECT b = CmdBarRect(c); return MakeRect(b.left + 6, b.top + 3, 86, 24); }
@@ -1298,19 +1309,331 @@ static VOID CmdButton2(PSURFACE s, RECT r, PCSTR Text, BOOLEAN Hot, BOOLEAN Down
     if (Arrow) { LONG ax = r.right - 14, ay = r.top + 11; for (LONG i = 0; i < 4; i++) GdiFillRect(s, MakeRect(ax + i, ay + i, 7 - 2 * i, 1), ink); }
 }
 
+
+enum { CM_OPEN = 1, CM_RENAME, CM_DELETE, CM_NEWFOLDER, CM_NEWFILE, CM_REFRESH, CM_UP, CM_NOTEPAD, CM_CUT, CM_COPY,
+       CM_PASTE, CM_PROPERTIES, CM_DRIVEPROPS, CM_FILEPROPS, CM_VIEW_ICONS, CM_VIEW_DETAILS, CM_VIEW_THUMBS, CM_VIEW_FILM, CM_SORT_NAME, CM_SORT_DATE, CM_SORT_TYPE,
+       CM_SORT_SIZE, CM_SELECTALL, CM_SHORTCUT, CM_OPENUF, CM_NEWWINDOW, CM_EXTRACTALL, CM_EXTRACTHERE, CM_SENDZIP, CM_SENDCD, CM_APEXZIP,
+       CM_ZIPEXTRACTSEL, CM_PREVVER };
+enum { CM_FOLDERSBAR = 100, CM_GOBACK, CM_GOFWD, CM_GOCOMPUTER, CM_CLOSE, CM_FOLDEROPTS, CM_ABOUT, CM_INVERT, CM_FAV };
+
+/* ================================================================ ApexOS Touch: Windows 8's ribbon
+ * A row of tabs - File (a menu, in the accent colour), Home, Share and View, or Computer at Computer - over the open
+ * tab's groups: big buttons (a 32-pixel picture over the name) and stacks of three small ones (a 16-pixel picture beside
+ * it), each group's name under it. The buttons run Explorer's own commands (MenuCommand). The arrow at the right of
+ * the tabs minimizes it to the tabs alone, as Windows 8's does. */
+enum { RB_NAVPANE = 900, RB_SELNONE, RB_HIDDEN, RB_CPANEL, RB_SYSPROPS, RB_UNINSTALL, RB_CMDHERE };
+enum { G_NONE, G_COPY, G_PASTE, G_CUT, G_DELETE, G_RENAME, G_NEWFOLDER, G_NEWITEM, G_SHORTCUT, G_PROPS, G_OPEN, G_NEWWIN,
+       G_SELALL, G_SELNONE, G_INVERT, G_ZIP, G_BURN, G_EXTRACT, G_APEXZIP, G_NAVPANE, G_THUMBS, G_FILM, G_ICONS, G_DETAILS,
+       G_SORT, G_CHECK, G_OPTIONS, G_CPANEL, G_SYSPROPS, G_UNINSTALL, G_EDIT };
+typedef struct { PCSTR Label; int Cmd; UCHAR Glyph; UCHAR Big; } RIBBTN;
+typedef struct { PCSTR Name; const RIBBTN *Btn; int Count; } RIBGROUP;
+static VOID MenuCommand(PSHWINDOW w, int Cmd);
+
+static const RIBBTN HomeClip[] = { { "Copy", CM_COPY, G_COPY, 1 }, { "Paste", CM_PASTE, G_PASTE, 1 }, { "Cut", CM_CUT, G_CUT, 0 } };
+static const RIBBTN HomeOrg[] = { { "Delete", CM_DELETE, G_DELETE, 1 }, { "Rename", CM_RENAME, G_RENAME, 1 } };
+static const RIBBTN HomeNew[] = { { "New folder", CM_NEWFOLDER, G_NEWFOLDER, 1 }, { "New text file", CM_NEWFILE, G_NEWITEM, 0 }, { "Shortcut", CM_SHORTCUT, G_SHORTCUT, 0 } };
+static const RIBBTN HomeOpen[] = { { "Properties", CM_FILEPROPS, G_PROPS, 1 }, { "Open", CM_OPEN, G_OPEN, 0 }, { "Edit", CM_NOTEPAD, G_EDIT, 0 } };   /* (New window: on the File menu) */
+static const RIBBTN HomeSel[] = { { "Select all", CM_SELECTALL, G_SELALL, 0 }, { "Select none", RB_SELNONE, G_SELNONE, 0 }, { "Invert selection", CM_INVERT, G_INVERT, 0 } };
+static const RIBGROUP HomeTab[] = { { "Clipboard", HomeClip, 3 }, { "Organize", HomeOrg, 2 }, { "New", HomeNew, 3 }, { "Open", HomeOpen, 3 }, { "Select", HomeSel, 3 } };
+static const RIBBTN ShareSend[] = { { "Zip", CM_SENDZIP, G_ZIP, 1 }, { "Burn to disc", CM_SENDCD, G_BURN, 1 } };
+static const RIBBTN ShareZip[] = { { "Extract all", CM_EXTRACTALL, G_EXTRACT, 1 }, { "Open in ApexZIP", CM_APEXZIP, G_APEXZIP, 0 } };
+static const RIBGROUP ShareTab[] = { { "Send", ShareSend, 2 }, { "Compressed", ShareZip, 2 } };
+static const RIBBTN ViewPanes[] = { { "Navigation pane", RB_NAVPANE, G_NAVPANE, 1 } };
+static const RIBBTN ViewLayout[] = { { "Thumbnails", CM_VIEW_THUMBS, G_THUMBS, 0 }, { "Filmstrip", CM_VIEW_FILM, G_FILM, 0 }, { "Large icons", CM_VIEW_ICONS, G_ICONS, 0 },
+                                     { "Details", CM_VIEW_DETAILS, G_DETAILS, 0 } };
+static const RIBBTN ViewSort[] = { { "Name", CM_SORT_NAME, G_SORT, 0 }, { "Date modified", CM_SORT_DATE, G_SORT, 0 }, { "Type", CM_SORT_TYPE, G_SORT, 0 },
+                                   { "Size", CM_SORT_SIZE, G_SORT, 0 } };
+static const RIBBTN ViewShow[] = { { "Hidden items", RB_HIDDEN, G_CHECK, 0 }, { "Options", CM_FOLDEROPTS, G_OPTIONS, 1 } };
+static const RIBGROUP ViewTab[] = { { "Panes", ViewPanes, 1 }, { "Layout", ViewLayout, 4 }, { "Sort by", ViewSort, 4 }, { "Show/hide", ViewShow, 2 } };
+static const RIBBTN CompSys[] = { { "Open Control Panel", RB_CPANEL, G_CPANEL, 1 }, { "Uninstall or change a program", RB_UNINSTALL, G_UNINSTALL, 0 },
+                                  { "System properties", RB_SYSPROPS, G_SYSPROPS, 0 } };
+static const RIBBTN CompLoc[] = { { "Open", CM_OPEN, G_OPEN, 1 } };
+static const RIBGROUP CompTab[] = { { "Location", CompLoc, 1 }, { "System", CompSys, 3 } };
+
+static PCSTR RibTabName(int i) { static PCSTR const n[4] = { "File", "Home", "Share", "View" }; return i == 1 && !Ex->CurPath[0] ? "Computer" : n[i]; }
+static int RibTabCount(VOID) { return Ex->CurPath[0] ? 4 : 2; }                       /* Computer: File, Computer, (View) */
+static int RibCur(VOID) { return Ex->CurPath[0] ? Ex->RibTab : 1; }
+static const RIBGROUP *RibGroups(int *Count)
+{
+    int t = Ex->RibTab;
+    if (!Ex->CurPath[0]) { *Count = 2; return CompTab; }
+    if (t == 2) { *Count = 2; return ShareTab; }
+    if (t == 3) { *Count = 4; return ViewTab; }
+    *Count = 5; return HomeTab;
+}
+static RECT RibTabRect(RECT c, int i)
+{
+    LONG x = c.left + 2;
+    for (int k = 0; k < i; k++) x += FontMeasure(Apxw.FontUi, RibTabName(k)) + 26;
+    return MakeRect(x, c.top + 2, FontMeasure(Apxw.FontUi, RibTabName(i)) + 24, RIBTAB_H - 2);
+}
+static RECT RibMinRect(RECT c) { return MakeRect(c.right - 26, c.top + 4, 20, 18); }
+static RECT RibBody(RECT c) { return MakeRect(c.left, c.top + RIBTAB_H, c.right - c.left, Ex->RibMin ? 0 : RIBBODY_H); }
+
+/* the buttons' places: big ones side by side, small ones in columns of three; then the group's name under them */
+#define RIB_MAXBTN 24
+static int RibLayout(RECT c, RECT *Btn, const RIBBTN **Which, RECT *Grp, int *GrpCount)
+{
+    int ng, n = 0;
+    const RIBGROUP *g = RibGroups(&ng);
+    RECT b = RibBody(c);
+    LONG x = b.left + 6, top = b.top + 4;
+    for (int i = 0; i < ng; i++) {
+        LONG gx = x, row = 0, colW = 0;
+        for (int k = 0; k < g[i].Count && n < RIB_MAXBTN; k++) {
+            const RIBBTN *r = &g[i].Btn[k];
+            if (r->Big) {
+                if (row) { x += colW + 4; row = 0; colW = 0; }
+                LONG tw = MAX(FontMeasure(Apxw.FontUi, r->Label) + 10, 44L);
+                if (tw > 76) tw = MAX(46L, tw / 2 + 14);                                         /* two lines */
+                Btn[n] = MakeRect(x, top, tw, 66);
+                x += tw + 2;
+            } else {
+                LONG tw = FontMeasure(Apxw.FontUi, r->Label) + 30;
+                Btn[n] = MakeRect(x, top + row * 22, tw, 22);
+                colW = MAX(colW, tw);
+                if (++row == 3) { x += colW + 4; row = 0; colW = 0; }
+            }
+            Which[n++] = r;
+        }
+        if (row) x += colW + 4;
+        Grp[i] = MakeRect(gx - 4, b.top, x - gx + 6, b.bottom - b.top);
+        x += 8;
+    }
+    *GrpCount = ng;
+    return n;
+}
+
+static BOOLEAN RibEnabled(int Cmd)
+{
+    BOOLEAN inFolder = Ex->CurPath[0] != 0, sel = inFolder && SelCount() > 0, one = inFolder && SelCount() == 1;
+    BOOLEAN zipSel = one && Ex->Selected >= 0 && IsZipEntry(&Ex->Entries[Ex->Selected]);
+    switch (Cmd) {
+    case CM_COPY: return sel;
+    case CM_CUT: case CM_DELETE: return sel && !Ex->InZip;
+    case CM_PASTE: return inFolder && !Ex->InZip && ShFileClipboardHas();
+    case CM_RENAME: return one && !Ex->InZip;
+    case CM_NEWFOLDER: case CM_NEWFILE: return inFolder && !Ex->InZip;
+    case CM_SHORTCUT: return one && !Ex->InZip;
+    case CM_FILEPROPS: return one && !Ex->InZip;
+    case CM_OPEN: return inFolder ? one : (Ex->CompSel >= 100 && Ex->CompSel < 100 + (int)DriveCount);
+    case CM_NOTEPAD: return one && !IsDir(&Ex->Entries[Ex->Selected]) && !Ex->InZip;
+    case CM_NEWWINDOW: return one && IsDir(&Ex->Entries[Ex->Selected]);
+    case CM_SELECTALL: case RB_SELNONE: case CM_INVERT: return inFolder && Ex->Count > 0;
+    case CM_SENDZIP: case CM_SENDCD: return sel && !Ex->InZip;
+    case CM_EXTRACTALL: return Ex->InZip || zipSel;
+    case CM_APEXZIP: return zipSel;
+    case CM_VIEW_ICONS: case CM_VIEW_DETAILS: case CM_VIEW_THUMBS: case CM_VIEW_FILM:
+    case CM_SORT_NAME: case CM_SORT_DATE: case CM_SORT_TYPE: case CM_SORT_SIZE: return inFolder;
+    }
+    return TRUE;
+}
+static BOOLEAN RibChecked(int Cmd)
+{
+    switch (Cmd) {
+    case RB_NAVPANE: return !Ex->NoNav;
+    case RB_HIDDEN: return ShShowHiddenFiles;
+    case CM_VIEW_ICONS: return Ex->View == VIEW_ICONS;
+    case CM_VIEW_DETAILS: return Ex->View == VIEW_DETAILS;
+    case CM_VIEW_THUMBS: return Ex->View == VIEW_THUMBS;
+    case CM_VIEW_FILM: return Ex->View == VIEW_FILMSTRIP;
+    case CM_SORT_NAME: case CM_SORT_DATE: case CM_SORT_TYPE: case CM_SORT_SIZE: return Ex->CurPath[0] && Ex->SortBy == (ULONG)(Cmd - CM_SORT_NAME);
+    }
+    return FALSE;
+}
+
+/* the pictures: drawn on a 16-unit grid, K pixels a unit (1 small, 2 big) - flat Windows 8 colours */
+static VOID RibGlyph(PSURFACE s, LONG X, LONG Y, LONG K, int G, BOOLEAN En)
+{
+#define RR(x, y, w, h, col) GdiFillRect(s, MakeRect(X + (x) * K, Y + (y) * K, (w) * K, (h) * K), (col))
+#define FR(x, y, w, h, col) GdiRoundFrame(s, MakeRect(X + (x) * K, Y + (y) * K, (w) * K, (h) * K), 0, (col))
+    ULONG blue = RGB(41, 128, 224), dk = RGB(70, 76, 88), red = RGB(214, 56, 44), yel = RGB(240, 192, 64), grn = RGB(60, 160, 60), paper = RGB(255, 255, 255);
+    if (!En) { blue = dk = red = yel = grn = RGB(180, 182, 188); }
+    switch (G) {
+    case G_COPY: RR(1, 1, 9, 11, paper); FR(1, 1, 9, 11, dk); RR(6, 4, 9, 11, paper); FR(6, 4, 9, 11, blue); RR(8, 7, 5, 1, blue); RR(8, 9, 5, 1, blue); RR(8, 11, 4, 1, blue); break;
+    case G_PASTE: RR(2, 2, 12, 13, RGB(196, 150, 90)); if (!En) RR(2, 2, 12, 13, RGB(200, 200, 204)); RR(5, 1, 6, 3, dk); RR(6, 5, 9, 10, paper); FR(6, 5, 9, 10, blue); RR(8, 8, 5, 1, blue); RR(8, 10, 5, 1, blue); break;
+    case G_CUT: for (int k = 0; k < 9; k++) { RR(3 + k, 1 + k, 1, 1, dk); RR(12 - k, 1 + k, 1, 1, dk); }
+                GdiRoundFrame(s, MakeRect(X + 1 * K, Y + 10 * K, 5 * K, 5 * K), 3 * K, blue); GdiRoundFrame(s, MakeRect(X + 10 * K, Y + 10 * K, 5 * K, 5 * K), 3 * K, blue); break;
+    case G_DELETE: for (int k = 0; k < 11; k++) { RR(2 + k, 2 + k, 2, 2, red); RR(12 - k, 2 + k, 2, 2, red); } break;
+    case G_RENAME: RR(1, 4, 14, 8, paper); FR(1, 4, 14, 8, dk); RR(3, 7, 6, 2, blue); RR(11, 2, 1, 12, dk); RR(10, 2, 3, 1, dk); RR(10, 13, 3, 1, dk); break;
+    case G_NEWFOLDER: RR(1, 4, 12, 10, yel); RR(1, 3, 5, 2, yel); RR(1, 6, 12, 1, RGB(255, 225, 130)); RR(11, 0, 2, 6, grn); RR(9, 2, 6, 2, grn); break;
+    case G_NEWITEM: RR(3, 1, 9, 14, paper); FR(3, 1, 9, 14, dk); RR(5, 5, 5, 1, dk); RR(5, 8, 5, 1, dk); RR(11, 9, 2, 6, grn); RR(9, 11, 6, 2, grn); break;
+    case G_SHORTCUT: RR(2, 2, 12, 12, paper); FR(2, 2, 12, 12, dk); RR(5, 9, 2, 3, blue); RR(5, 9, 5, 2, blue); RR(8, 6, 2, 5, blue); RR(7, 6, 4, 1, blue); break;
+    case G_PROPS: RR(2, 1, 11, 14, paper); FR(2, 1, 11, 14, dk); for (int k = 0; k < 3; k++) RR(5, 5 + k * 3, 1, 1, dk); for (int k = 0; k < 4; k++) RR(7 + k, 11 - k, 2, 2, red); RR(5, 9, 2, 2, red); break;
+    case G_OPEN: RR(1, 4, 12, 10, yel); RR(1, 3, 5, 2, yel); RR(3, 7, 12, 7, RGB(255, 214, 100)); if (!En) RR(3, 7, 12, 7, RGB(210, 210, 214)); break;
+    case G_EDIT: RR(2, 1, 10, 14, paper); FR(2, 1, 10, 14, dk); for (int k = 0; k < 7; k++) RR(7 + k, 12 - k, 2, 2, blue); break;
+    case G_NEWWIN: FR(1, 3, 14, 11, dk); RR(1, 3, 14, 3, blue); break;
+    case G_SELALL: for (int k = 0; k < 3; k++) { RR(2, 2 + k * 4, 3, 3, blue); RR(7, 3 + k * 4, 7, 1, dk); } break;
+    case G_SELNONE: for (int k = 0; k < 3; k++) { FR(2, 2 + k * 4, 3, 3, dk); RR(7, 3 + k * 4, 7, 1, dk); } break;
+    case G_INVERT: for (int k = 0; k < 3; k++) { if (k == 1) FR(2, 2 + k * 4, 3, 3, dk); else RR(2, 2 + k * 4, 3, 3, blue); RR(7, 3 + k * 4, 7, 1, dk); } break;
+    case G_ZIP: RR(1, 4, 14, 10, yel); RR(1, 3, 5, 2, yel); for (int k = 0; k < 5; k++) RR(7 + (k & 1), 4 + k * 2, 1, 2, dk); break;
+    case G_BURN: GdiRoundRect(s, MakeRect(X + 1 * K, Y + 1 * K, 14 * K, 14 * K), 7 * K, RGB(205, 214, 228), RGB(160, 176, 200)); GdiRoundRect(s, MakeRect(X + 6 * K, Y + 6 * K, 4 * K, 4 * K), 2 * K, paper, paper); RR(11, 1, 2, 4, red); break;
+    case G_EXTRACT: RR(1, 6, 14, 9, yel); for (int k = 0; k < 4; k++) RR(5 + k, 1 + k, 7 - 2 * k, 1, grn); RR(7, 1, 2, 7, grn); break;
+    case G_APEXZIP: RR(2, 2, 12, 12, RGB(240, 192, 64)); FR(2, 2, 12, 12, dk); for (int k = 0; k < 5; k++) RR(7 + (k & 1), 3 + k * 2, 1, 2, dk); break;
+    case G_NAVPANE: FR(1, 2, 14, 12, dk); RR(1, 2, 5, 12, blue); break;
+    case G_THUMBS: for (int k = 0; k < 4; k++) RR(1 + (k & 1) * 8, 1 + (k >> 1) * 8, 6, 6, blue); break;
+    case G_FILM: RR(1, 1, 14, 8, blue); for (int k = 0; k < 4; k++) RR(1 + k * 4, 11, 3, 3, dk); break;
+    case G_ICONS: for (int k = 0; k < 4; k++) RR(2 + (k & 1) * 7, 2 + (k >> 1) * 7, 5, 5, yel); break;
+    case G_DETAILS: for (int k = 0; k < 4; k++) { RR(1, 2 + k * 3, 2, 2, blue); RR(5, 2 + k * 3, 10, 1, dk); } break;
+    case G_SORT: for (int k = 0; k < 4; k++) RR(5, 3 + k * 3, 10 - k * 2, 1, dk); RR(2, 2, 1, 11, blue); RR(1, 11, 3, 1, blue); break;
+    case G_CHECK: break;
+    case G_OPTIONS: RR(2, 1, 12, 14, paper); FR(2, 1, 12, 14, dk); RR(4, 4, 8, 1, blue); RR(4, 7, 8, 1, blue); RR(4, 10, 5, 1, blue); break;
+    case G_CPANEL: RR(1, 2, 14, 11, blue); RR(3, 5, 4, 2, paper); RR(9, 5, 4, 2, paper); RR(3, 9, 10, 2, paper); break;
+    case G_SYSPROPS: RR(1, 2, 14, 9, dk); RR(2, 3, 12, 7, blue); RR(5, 12, 6, 2, dk); break;
+    case G_UNINSTALL: RR(2, 3, 12, 10, RGB(205, 214, 228)); FR(2, 3, 12, 10, dk); for (int k = 0; k < 5; k++) { RR(9 + k, 8 + k, 2, 1, red); RR(13 - k, 8 + k, 2, 1, red); } break;
+    }
+#undef RR
+#undef FR
+}
+
+static VOID PaintRibbon(PSHWINDOW w, PSURFACE s, RECT c)
+{
+    ULONG face = RGB(245, 246, 247), line = RGB(218, 219, 220), ink = RGB(30, 30, 30), soft = RGB(120, 120, 120);
+    ULONG acc = (ShColors.Accent & 0xFFFFFF) | 0xFF000000;
+    RECT tabs = MakeRect(c.left, c.top, c.right - c.left, RIBTAB_H);
+    GdiFillRect(s, tabs, RGB(255, 255, 255));
+    for (int i = 0; i < RibTabCount(); i++) {
+        RECT t = RibTabRect(c, i);
+        BOOLEAN on = !Ex->RibMin && i == RibCur(), hot = w->Hot == EL_RIBTAB + i;
+        if (i == 0) {                                       /* File: the accent colour, white letters */
+            GdiFillRect(s, t, hot ? ShMix(acc, RGB(255, 255, 255), 40) | 0xFF000000 : acc);
+            FontDraw(s, Apxw.FontUi, t.left + 12, t.top + 16, "File", RGB(255, 255, 255));
+            continue;
+        }
+        if (on) {
+            GdiFillRect(s, MakeRect(t.left, t.top, t.right - t.left, t.bottom - t.top + 1), face);
+            GdiFillRect(s, MakeRect(t.left, t.top, 1, t.bottom - t.top), line);
+            GdiFillRect(s, MakeRect(t.right - 1, t.top, 1, t.bottom - t.top), line);
+            GdiFillRect(s, MakeRect(t.left, t.top, t.right - t.left, 1), line);
+        } else if (hot) GdiFillRect(s, InflateRectR(t, -1), RGB(232, 239, 247));
+        FontDraw(s, Apxw.FontUi, t.left + 12, t.top + 16, RibTabName(i), on ? acc : ink);
+    }
+    /* the arrow that minimizes the ribbon or opens it again */
+    RECT mr = RibMinRect(c);
+    if (w->Hot == EL_RIBMIN) GdiFillRect(s, mr, RGB(232, 239, 247));
+    {
+        LONG cx = (mr.left + mr.right) / 2, cy = (mr.top + mr.bottom) / 2;
+        for (LONG k = 0; k < 4; k++) GdiFillRect(s, MakeRect(cx - 3 + k, Ex->RibMin ? cy - 2 + k : cy + 1 - k, 7 - 2 * k, 1), soft);
+    }
+    if (Ex->RibMin) { GdiFillRect(s, MakeRect(c.left, c.top + RIBTAB_H - 1, c.right - c.left, 1), line); return; }
+    RECT b = RibBody(c);
+    GdiFillRect(s, b, face);
+    GdiFillRect(s, MakeRect(b.left, b.top, b.right - b.left, 1), line);
+    GdiFillRect(s, MakeRect(b.left, b.bottom - 1, b.right - b.left, 1), line);
+    {   /* the open tab joins the body */
+        RECT t = RibTabRect(c, RibCur());
+        GdiFillRect(s, MakeRect(t.left + 1, b.top, t.right - t.left - 2, 1), face);
+    }
+    RECT br[RIB_MAXBTN], gr[8];
+    const RIBBTN *which[RIB_MAXBTN];
+    int ng, n = RibLayout(c, br, which, gr, &ng);
+    int gi;
+    const RIBGROUP *g = RibGroups(&gi);
+    for (int i = 0; i < ng; i++) {
+        FontDraw(s, Apxw.FontSmall, gr[i].left + (gr[i].right - gr[i].left - FontMeasure(Apxw.FontSmall, g[i].Name)) / 2, gr[i].bottom - 6, g[i].Name, soft);
+        GdiFillRect(s, MakeRect(gr[i].right + 2, gr[i].top + 6, 1, gr[i].bottom - gr[i].top - 12), line);
+    }
+    for (int i = 0; i < n; i++) {
+        RECT r = br[i];
+        int cmd = which[i]->Cmd;
+        BOOLEAN en = RibEnabled(cmd), chk = RibChecked(cmd), hot = en && w->Hot == EL_RIB + i, down = hot && w->Pressed == EL_RIB + i;
+        if (chk) { GdiFillRect(s, r, RGB(204, 228, 247)); GdiRoundFrame(s, r, 0, RGB(153, 209, 255)); }
+        else if (hot) { GdiFillRect(s, r, down ? RGB(204, 228, 247) : RGB(229, 241, 251)); GdiRoundFrame(s, r, 0, RGB(204, 228, 247)); }
+        ULONG tc = en ? ink : RGB(160, 160, 160);
+        if (which[i]->Big) {
+            RibGlyph(s, (r.left + r.right) / 2 - 16, r.top + 4, 2, which[i]->Glyph, en);
+            /* the name, on two lines when it's long */
+            PCSTR lab = which[i]->Label, sp = strchr(lab, ' ');
+            if (FontMeasure(Apxw.FontUi, lab) + 10 > r.right - r.left && sp) {
+                CHAR a[40]; ULONG la = (ULONG)(sp - lab); if (la > 39) la = 39; memcpy(a, lab, la); a[la] = 0;
+                FontDraw(s, Apxw.FontUi, (r.left + r.right - FontMeasure(Apxw.FontUi, a)) / 2, r.top + 50, a, tc);
+                FontDraw(s, Apxw.FontUi, (r.left + r.right - FontMeasure(Apxw.FontUi, sp + 1)) / 2, r.top + 64, sp + 1, tc);
+            } else FontDraw(s, Apxw.FontUi, (r.left + r.right - FontMeasure(Apxw.FontUi, lab)) / 2, r.top + 54, lab, tc);
+        } else {
+            if (which[i]->Glyph == G_CHECK) ShDrawCheckbox(s, r.left + 4, r.top + 4, chk, hot);
+            else RibGlyph(s, r.left + 5, r.top + 3, 1, which[i]->Glyph, en);
+            FontDraw(s, Apxw.FontUi, r.left + 26, r.top + 15, which[i]->Label, tc);
+        }
+    }
+}
+
+static int RibHitTest(RECT c, LONG x, LONG y)
+{
+    if (y < c.top || y >= c.top + RIB_H) return -1;
+    RECT mr = RibMinRect(c);
+    if (PtInRect(&mr, x, y)) return EL_RIBMIN;
+    for (int i = 0; i < RibTabCount(); i++) { RECT t = RibTabRect(c, i); t.top = c.top; if (PtInRect(&t, x, y)) return EL_RIBTAB + i; }   /* the row's whole height */
+    if (Ex->RibMin) return 0;
+    RECT br[RIB_MAXBTN], gr[8];
+    const RIBBTN *which[RIB_MAXBTN];
+    int ng, n = RibLayout(c, br, which, gr, &ng);
+    for (int i = 0; i < n; i++) if (PtInRect(&br[i], x, y)) return EL_RIB + i;
+    return 0;
+}
+
+static VOID RibFileMenu(PSHWINDOW w, RECT c)
+{
+    static SH_MENU_ITEM m[6];
+    int k = 0;
+    m[k++] = (SH_MENU_ITEM){ "Open new window", CM_NEWWINDOW, !RibEnabled(CM_NEWWINDOW) };
+    m[k++] = (SH_MENU_ITEM){ "Open command prompt", RB_CMDHERE };
+    m[k++] = (SH_MENU_ITEM){ NULL, 0 };
+    m[k++] = (SH_MENU_ITEM){ "Change folder and search options", CM_FOLDEROPTS };
+    m[k++] = (SH_MENU_ITEM){ NULL, 0 };
+    m[k++] = (SH_MENU_ITEM){ "Close", CM_CLOSE };
+    RECT t = RibTabRect(c, 0);
+    ShShowPopupMenu(w, m, k, t.left, t.bottom);
+}
+
+/* a ribbon command: Explorer's own, or one of the ribbon's */
+static VOID RibCommand(PSHWINDOW w, int Cmd)
+{
+    switch (Cmd) {
+    case RB_NAVPANE: Ex->NoNav = !Ex->NoNav; break;
+    case RB_SELNONE: SelectNone(); break;
+    case RB_HIDDEN: ShShowHiddenFiles = !ShShowHiddenFiles; Reload(); break;
+    case RB_CPANEL: ShOpenWindow(&ControlPanelWindow); return;
+    case RB_SYSPROPS: ShLaunch("sysdm.cpl"); return;
+    case RB_UNINSTALL: ShLaunch("appwiz.cpl"); return;
+    case RB_CMDHERE: ShLaunch("cmd"); return;
+    case CM_OPEN:
+        if (!Ex->CurPath[0] && Ex->CompSel >= 100 && Ex->CompSel < 100 + (int)DriveCount) Ex->PropsDrive = Drives[Ex->CompSel - 100].Letter;
+        MenuCommand(w, Cmd);
+        return;
+    default: MenuCommand(w, Cmd); return;
+    }
+    ShInvalidateWindow(w);
+}
+
+/* Windows 8's flat arrows: grey, blue when pointed at, pale when there's nowhere to go */
+static VOID FlatArrow(PSURFACE s, RECT r, int Dir, BOOLEAN En, BOOLEAN Hot)    /* Dir: 0 left, 1 right, 2 up */
+{
+    if (Hot && En) GdiFillRect(s, r, RGB(229, 241, 251));
+    ULONG col = !En ? RGB(200, 200, 204) : Hot ? RGB(30, 120, 220) : RGB(90, 96, 108);
+    LONG cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+    for (LONG k = 0; k < 6; k++) {
+        if (Dir == 2) GdiFillRect(s, MakeRect(cx - k, cy - 5 + k, 2 * k + 1, 1), col);
+        else GdiFillRect(s, MakeRect(Dir ? cx + 4 - k : cx - 4 + k, cy - k, 1, 2 * k + 1), col);
+    }
+    if (Dir == 2) GdiFillRect(s, MakeRect(cx - 1, cy, 3, 7), col);
+    else GdiFillRect(s, MakeRect(Dir ? cx - 6 : cx - 1, cy - 1, 8, 3), col);
+}
+
 static VOID PaintCmdBar(PSHWINDOW w, PSURFACE s, RECT c)
 {
-    BOOLEAN basic = ShThemes[ShSettings.Theme].Basic || ShStyle != STYLE_AERO;
-    /* the navigation bar: glass-dark with Aero, a light band with Basic */
+    BOOLEAN basic = TRUE;
+    PaintRibbon(w, s, c);
+    /* the address row: white, Back, Forward and Up as plain arrows */
     RECT nb = AddrBarRect(c);
-    if (basic) GdiGradientRect(s, nb, RGB(236, 242, 250), RGB(210, 222, 238));
-    else GdiGradientRect(s, nb, ShMix(ShColors.GlassActive | 0xFF000000, RGB(255, 255, 255), 40), ShMix(ShColors.GlassActive | 0xFF000000, RGB(0, 0, 0), 40));
-    NavOrb(s, BackOrbRect(c), FALSE, Ex->HistoryCount > 0, w->Hot == EL_BACK);
-    NavOrb(s, FwdOrbRect(c), TRUE, Ex->FwdCount > 0, w->Hot == EL_FWD);
+    GdiFillRect(s, nb, RGB(255, 255, 255));
+    GdiFillRect(s, MakeRect(nb.left, nb.bottom - 1, nb.right - nb.left, 1), RGB(232, 232, 234));
+    FlatArrow(s, BackOrbRect(c), 0, Ex->HistoryCount > 0, w->Hot == EL_BACK);
+    FlatArrow(s, FwdOrbRect(c), 1, Ex->FwdCount > 0, w->Hot == EL_FWD);
+    FlatArrow(s, UpRect(c), 2, Ex->CurPath[0] != 0, w->Hot == EL_UP);
     /* the breadcrumb */
     RECT a = AddressRect(c);
     GdiFillRect(s, a, RGB(255, 255, 255));
-    GdiRoundFrame(s, a, 2, basic ? RGB(140, 160, 190) : RGB(60, 70, 90));
+    GdiRoundFrame(s, a, 0, RGB(217, 217, 217));
     int uf = Ex->CurPath[0] ? UserFolderOf(Ex->CurPath) : -1;
     PAPXIMAGE ic = uf >= 0 ? ShUserFolderIcon((ULONG)uf, FALSE) : Ex->CurPath[0] ? (!Ex->CurPath[3] && FindDrive(Ex->CurPath[0]) ? DriveIcon(FindDrive(Ex->CurPath[0]), FALSE) : ShIcons.Folder16) : ShIcons.Pc16;
     if (ic) GdiDrawImage(s, ic, a.left + 4, a.top + (a.bottom - a.top - 16) / 2, 255);
@@ -1335,9 +1658,8 @@ static VOID PaintCmdBar(PSHWINDOW w, PSURFACE s, RECT c)
     /* Go (when typing a place) or Refresh */
     RECT go = GoRect(c);
     /* its own light face, always: the arrow's gap is cut in white, so it mustn't sit on bare glass */
-    if (w->Hot == EL_GO) GdiRoundRect(s, go, 2, RGB(240, 247, 255), RGB(214, 232, 252));
-    else GdiRoundRect(s, go, 2, RGB(255, 255, 255), RGB(236, 242, 250));
-    GdiRoundFrame(s, go, 2, basic ? RGB(140, 160, 190) : RGB(60, 70, 90));
+    GdiFillRect(s, go, w->Hot == EL_GO ? RGB(229, 241, 251) : RGB(255, 255, 255));
+    GdiRoundFrame(s, go, 0, RGB(217, 217, 217));
     LONG gx = (go.left + go.right) / 2, gy = (go.top + go.bottom) / 2;
     if (Ex->AddrEditing) {
         GdiFillRect(s, MakeRect(gx - 6, gy - 1, 9, 3), RGB(30, 140, 50));
@@ -1350,21 +1672,13 @@ static VOID PaintCmdBar(PSHWINDOW w, PSURFACE s, RECT c)
     /* the search box */
     RECT sb = SearchBoxRect(c);
     GdiFillRect(s, sb, RGB(255, 255, 255));
-    GdiRoundFrame(s, sb, 2, Ex->FindFocus ? RGB(60, 130, 230) : basic ? RGB(140, 160, 190) : RGB(60, 70, 90));
+    GdiRoundFrame(s, sb, 0, Ex->FindFocus ? (ShColors.Accent | 0xFF000000) : RGB(217, 217, 217));
     if (Ex->Find.Len || Ex->FindFocus) ShEditPaintBare(s, (RECT){ sb.left + 4, sb.top + 2, sb.right - 22, sb.bottom - 2 }, &Ex->Find, Ex->FindFocus, TRUE);
     else FontDrawFit(s, Apxw.FontUi, sb.left + 6, sb.top + 17, "Search", RGB(128, 128, 128), sb.right - sb.left - 28);
     LONG mx = sb.right - 18, my = sb.top + 5;                  /* the magnifier */
     GdiRoundFrame(s, MakeRect(mx, my, 10, 10), 5, RGB(70, 90, 130));
     for (LONG k = 0; k < 4; k++) GdiFillRect(s, MakeRect(mx + 8 + k, my + 8 + k, 2, 2), RGB(70, 90, 130));
-    /* the command bar */
-    RECT cb = CmdBarRect(c);
-    GdiGradientRect(s, cb, RGB(246, 250, 255), RGB(220, 232, 246));     /* ApexOS Touch: Windows 7's pale blue bar */
-    GdiFillRect(s, MakeRect(cb.left, cb.bottom - 1, cb.right - cb.left, 1), RGB(170, 190, 215));
-    CmdButton2(s, OrganizeRect(c), "Organize", w->Hot == EL_ORGANIZE, w->Pressed == EL_ORGANIZE, TRUE);
-    CmdButton2(s, ViewsRect(c), "Views", w->Hot == EL_VIEWS, w->Pressed == EL_VIEWS, TRUE);
-    PCSTR names[3]; int cmds[3];
-    int n = CtxButtons(names, cmds);
-    for (int i = 0; i < n; i++) CmdButton2(s, CtxRect(c, i), names[i], w->Hot == EL_CTX + i, w->Pressed == EL_CTX + i, FALSE);
+    (void)basic; (void)CmdButton2; (void)NavOrb; (void)OrganizeRect; (void)ViewsRect;    /* (Vista's command bar: the ribbon has its commands) */
 }
 
 /* the Folders bar: a "Folders" caption with its close box over a white list */
@@ -1913,52 +2227,27 @@ static VOID PaintDetails(PSHWINDOW w, PSURFACE s, RECT c)
 
 static VOID PaintStatus(PSHWINDOW w, PSURFACE s, RECT c)
 {
-    /* Vista's Details pane: a big icon, the name in bold, what it is and its details beside it */
+    /* Windows 8's status bar: how many items there are, how many are picked and their size; a passing message at the right */
     UNREFERENCED_PARAMETER(w);
     RECT st = StatusRect(c);
-    GdiGradientRect(s, st, RGB(242, 247, 253), RGB(214, 228, 246));
-    GdiFillRect(s, MakeRect(st.left, st.top, st.right - st.left, 1), RGB(170, 190, 215));
-    CHAR name[200], l1[120] = "", l2[120] = "", sz[40];
-    PAPXIMAGE icon = NULL;
+    GdiFillRect(s, st, RGB(255, 255, 255));
+    GdiFillRect(s, MakeRect(st.left, st.top, st.right - st.left, 1), RGB(232, 232, 234));
+    CHAR t[200], sz[40];
     ULONG nsel = SelCount();
-    LONG x = st.left + 80;
-    if (!Ex->CurPath[0]) {
-        CHAR host[40] = "";
-        strcpy(name, ShComputerName[0] ? ShComputerName : "Computer");
-        _snprintf(l1, sizeof(l1), "%u drive(s)", DriveCount);
-        _snprintf(l2, sizeof(l2), "ApexOS Touch%s", host);
-        icon = ShIcons.Pc;
-    } else if (nsel == 1 && Ex->Selected >= 0) {
-        ENTRY *e = &Ex->Entries[Ex->Selected];
-        strncpy(name, e->Utf8, sizeof(name) - 1); name[sizeof(name) - 1] = 0;
-        TypeName(e, l1, sizeof(l1));
-        CHAR d[48];
-        ShFormatTime(d, sizeof(d), e->Mtime);
-        if (IsDir(e)) _snprintf(l2, sizeof(l2), "Date modified: %s", d);
-        else { ShFormatSize(sz, sizeof(sz), e->Size); _snprintf(l2, sizeof(l2), "Date modified: %s    Size: %s", d, sz); }
-        icon = IconFor(e, TRUE);
-    } else if (nsel > 1) {
-        ULONGLONG total = 0;
-        for (ULONG i = 0; i < Ex->Count; i++) if (Ex->Entries[i].Sel && !IsDir(&Ex->Entries[i])) total += Ex->Entries[i].Size;
-        ShFormatSize(sz, sizeof(sz), total);
-        _snprintf(name, sizeof(name), "%u items selected", nsel);
-        _snprintf(l1, sizeof(l1), "Size: %s", sz);
-        icon = ShIcons.Doc;
-    } else {
-        strncpy(name, Ex->TitleBuf[0] ? Ex->TitleBuf : "Folder", sizeof(name) - 1); name[sizeof(name) - 1] = 0;
-        if (Ex->SysHidden || Ex->HiddenCount) _snprintf(l1, sizeof(l1), "%u items (plus %u hidden)", Ex->Count, Ex->SysHidden + Ex->HiddenCount);
-        else _snprintf(l1, sizeof(l1), "%u items", Ex->Count);
-        if (Ex->Find.Len) _snprintf(l2, sizeof(l2), "Showing the names with \"%s\"", Ex->Find.Text);
-        int uf = UserFolderOf(Ex->CurPath);
-        icon = uf >= 0 ? ShUserFolderIcon((ULONG)uf, TRUE) : ShIcons.Folder;
+    if (!Ex->CurPath[0]) _snprintf(t, sizeof(t), "%u items", DriveCount + 1 + (UserOk ? UF_COUNT : 0));      /* the drives, Control Panel (and the user folders) */
+    else {
+        LONG n = _snprintf(t, sizeof(t), "%u item%s", Ex->Count, Ex->Count == 1 ? "" : "s");
+        if (nsel) {
+            ULONGLONG total = 0;
+            for (ULONG i = 0; i < Ex->Count; i++) if (Ex->Entries[i].Sel && !IsDir(&Ex->Entries[i])) total += Ex->Entries[i].Size;
+            ShFormatSize(sz, sizeof(sz), total);
+            _snprintf(t + n, sizeof(t) - n, "      %u item%s selected%s%s", nsel, nsel == 1 ? "" : "s", total ? "   " : "", total ? sz : "");
+        } else if (Ex->SysHidden || Ex->HiddenCount) _snprintf(t + n, sizeof(t) - n, "      (%u hidden)", Ex->SysHidden + Ex->HiddenCount);
     }
-    if (icon) GdiDrawImageScaled(s, icon, MakeRect(st.left + 20, st.top + 8, 48, 48), 255);
-    FontDrawFit(s, Apxw.FontUiBold, x, st.top + 24, name, RGB(0, 0, 0), st.right - x - 12);
-    FontDrawFit(s, Apxw.FontUi, x, st.top + 42, l1, RGB(80, 90, 110), st.right - x - 12);
-    FontDrawFit(s, Apxw.FontUi, x, st.top + 58, l2, RGB(80, 90, 110), st.right - x - 12);
-    if (Ex->Status[0] && ShTicks() < Ex->StatusUntil) {                /* a passing message, at the right */
-        LONG tw = MIN(FontMeasure(Apxw.FontUi, Ex->Status), (st.right - st.left) / 2);
-        FontDrawFit(s, Apxw.FontUi, st.right - tw - 14, st.top + 24, Ex->Status, RGB(30, 57, 91), tw);
+    FontDrawFit(s, Apxw.FontUi, st.left + 10, st.top + 16, t, RGB(60, 60, 60), (st.right - st.left) / 2);
+    if (Ex->Status[0] && ShTicks() < Ex->StatusUntil) {
+        LONG tw = MIN(FontMeasure(Apxw.FontUi, Ex->Status), (st.right - st.left) / 2 - 20);
+        FontDrawFit(s, Apxw.FontUi, st.right - tw - 12, st.top + 16, Ex->Status, RGB(30, 90, 170), tw);
     }
 }
 
@@ -2013,6 +2302,8 @@ static int HitTest(PSHWINDOW w, LONG x, LONG y, RECT c)
 {
     Ex = Of(w);
     RECT r;
+    { int rh = RibHitTest(c, x, y); if (rh >= 0) return rh; }
+    r = UpRect(c); if (PtInRect(&r, x, y)) return Ex->CurPath[0] ? EL_UP : 0;
     r = BackOrbRect(c); if (PtInRect(&r, x, y)) return Ex->HistoryCount ? EL_BACK : 0;
     r = FwdOrbRect(c); if (PtInRect(&r, x, y)) return Ex->FwdCount ? EL_FWD : 0;
     r = SearchBoxRect(c); if (PtInRect(&r, x, y)) return EL_SEARCHBOX;
@@ -2246,11 +2537,6 @@ static VOID PreviousVersions(PSHWINDOW w, PCWSTR Path)
     ShMessageBox(w, "Previous Versions", t, MB_ICON_QUESTION, b, 3, 0, 2, PvAnswer, w);
 }
 
-enum { CM_OPEN = 1, CM_RENAME, CM_DELETE, CM_NEWFOLDER, CM_NEWFILE, CM_REFRESH, CM_UP, CM_NOTEPAD, CM_CUT, CM_COPY,
-       CM_PASTE, CM_PROPERTIES, CM_DRIVEPROPS, CM_FILEPROPS, CM_VIEW_ICONS, CM_VIEW_DETAILS, CM_VIEW_THUMBS, CM_VIEW_FILM, CM_SORT_NAME, CM_SORT_DATE, CM_SORT_TYPE,
-       CM_SORT_SIZE, CM_SELECTALL, CM_SHORTCUT, CM_OPENUF, CM_NEWWINDOW, CM_EXTRACTALL, CM_EXTRACTHERE, CM_SENDZIP, CM_SENDCD, CM_APEXZIP,
-       CM_ZIPEXTRACTSEL, CM_PREVVER };
-enum { CM_FOLDERSBAR = 100, CM_GOBACK, CM_GOFWD, CM_GOCOMPUTER, CM_CLOSE, CM_FOLDEROPTS, CM_ABOUT, CM_INVERT, CM_FAV };
 static VOID ShowMenuBar(PSHWINDOW w, RECT c, int i)
 {
     static SH_MENU_ITEM m[16], newm[3], arr[4], gom[4], viewm2[1];
@@ -2379,6 +2665,24 @@ static VOID Click(PSHWINDOW w, int id, LONG x, LONG y, BOOLEAN Dbl)
     if (Ex->AddrEditing && id != EL_ADDRESS && id != EL_GO) Ex->AddrEditing = FALSE;
     if (id != EL_SEARCHBOX) Ex->FindFocus = FALSE;
     if (id >= EL_MENU && id < EL_MENU + 6) { ShowMenuBar(w, ShClientRect(w), id - EL_MENU); return; }
+    /* ApexOS Touch: the ribbon */
+    if (id == EL_RIBMIN) { Ex->RibMin = !Ex->RibMin; ShInvalidateWindow(w); return; }
+    if (id >= EL_RIBTAB && id < EL_RIBTAB + 4) {
+        int t = id - EL_RIBTAB;
+        if (t == 0) { RibFileMenu(w, ShClientRect(w)); return; }
+        if (Ex->RibMin) Ex->RibMin = FALSE;
+        Ex->RibTab = t;
+        ShInvalidateWindow(w);
+        return;
+    }
+    if (id >= EL_RIB && id < EL_RIB + RIB_MAXBTN) {
+        RECT br[RIB_MAXBTN], gr[8];
+        const RIBBTN *which[RIB_MAXBTN];
+        int ng, n = RibLayout(ShClientRect(w), br, which, gr, &ng);
+        if (id - EL_RIB < n && RibEnabled(which[id - EL_RIB]->Cmd)) RibCommand(w, which[id - EL_RIB]->Cmd);
+        ShInvalidateWindow(w);
+        return;
+    }
     /* ApexOS Touch: Vista's navigation and command bars */
     if (id >= EL_CRUMB && id < EL_CRUMB + MAX_CRUMBS) { WCHAR p[260]; CrumbPath(id - EL_CRUMB, p); Navigate(p, TRUE); ShInvalidateWindow(w); return; }
     if (id == EL_SEARCHBOX) { Ex->FindFocus = TRUE; ShEditClick(&Ex->Find, SearchBoxRect(ShClientRect(w)), x); ShInvalidateWindow(w); return; }
@@ -2796,6 +3100,7 @@ static EXPLORER *NewExplorer(VOID)
     e->Preview[0][0] = e->Preview[1][0] = e->Preview[2][0] = 0;
     e->View = Ex->View;
     e->SortBy = Ex->SortBy;
+    e->RibTab = 1; e->RibMin = Ex->RibMin; e->NoNav = Ex->NoNav;
     strcpy(e->TitleBuf, "Computer");
     e->W->Title = e->TitleBuf;
     if (e != &Explorers[0]) {
@@ -3080,6 +3385,7 @@ VOID ExplorerInitialize(VOID)
         e->Selected = e->Anchor = -1;
         e->View = VIEW_ICONS;
         e->SortBy = SORT_NAME;
+        e->RibTab = 1;                      /* ApexOS Touch: the ribbon opens on Home */
         e->CompSel = -1;
         e->BandRow = -1;
         e->MenuUf = -1;

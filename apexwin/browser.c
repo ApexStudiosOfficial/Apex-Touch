@@ -29,14 +29,18 @@ SHWINDOW BrowserWindow;
 static BOOLEAN LiveBarOn(VOID);
 static BOOLEAN LiveFocus;                   /* typing in its search box */
 #define INFO_H     24                       /* ApexOS Touch: XP SP2's Information Bar (a pop-up was blocked) */
-/* ApexOS Touch: Thundershock 7, with Aero - IE7's chrome: the round Back and Forward, the address with Refresh and Stop
+/* ApexOS 2012: Thundershock 7, with Aero - IE7's chrome: the round Back and Forward, the address with Refresh and Stop
    beside it and the search box; the tabs under them with Home and Tools at the right; no menu bar */
 #define IE7_NAV    36
 #define IE7_TABS   30
 static BOOLEAN Ie7(VOID);
-#define TOP_H      (Ie7() ? IE7_NAV + IE7_TABS : MENU_H + TOOL_H + ADDR_H)
+/* ApexOS Touch: Thundershock 9, with Metro - IE9's chrome: one row - the big round Back, Forward, the one box for addresses
+   and searches (Search, Refresh and Stop inside it), the tabs beside it, then Home, Favorites and Tools at the right */
+#define IE9_BAR    42
+static BOOLEAN Ie9(VOID);
+#define TOP_H      (Ie9() ? IE9_BAR : Ie7() ? IE7_NAV + IE7_TABS : MENU_H + TOOL_H + ADDR_H)
 #define BAR_H      (TOP_H + (LiveBarOn() ? LIVE_H : 0) + (PopupBlocked[0] ? INFO_H : 0))
-#define STATUS_H   22                       /* IE5's status bar: the message, the progress, the zone */
+#define STATUS_H   (Ie9() ? 0 : 22)             /* IE5's status bar: the message, the progress, the zone (IE9 has none) */
 #define MAX_TABS   10
 #define APP_NAME   "Apex Thundershock"
 #define SCROLL_W   16
@@ -142,7 +146,7 @@ static const char StartPage[] =                /* ApexOS Touch: the start page i
     "<a class='tile t6 wide' href='http://frogfind.com/'><img src='apex://res/TSISIMPLE.PNG'><span class=d>FrogFind makes any site easy to read</span><span class=n>Simple Web</span></a>"
     "</div></div>"
     "<div class=group><h3>Classic Web</h3><div class=tiles>"
-    "<a class='tile t11 wide' href='apex://start'><img src='apex://res/TSIHELLO.PNG'><span class=d>Welcome to ApexOS Touch. Apex Thundershock 7 is ready.</span><span class=n>ApexOS Touch</span></a>"
+    "<a class='tile t11 wide' href='apex://start'><img src='apex://res/TSIHELLO.PNG'><span class=d>Welcome to ApexOS Touch. Apex Thundershock 9 is ready.</span><span class=n>ApexOS Touch</span></a>"
     "<a class='tile t7' href='http://68k.news/'><img src='apex://res/TSIOLD.PNG'><span class=n>68k.news</span></a>"
     "<a class='tile t8' href='https://wiby.me/'><img src='apex://res/TSIFIND.PNG'><span class=n>Wiby</span></a>"
     "<a class='tile t9' href='http://info.cern.ch/hypertext/WWW/TheProject.html'><img src='apex://res/TSIFIRST.PNG'><span class=n>The First Web Site</span></a>"
@@ -941,11 +945,15 @@ static VOID CloseTab(int i)
 #define C_TOOL   RGB(246, 247, 251)
 #define C_BOLT   RGB(255, 196, 0)
 
-static BOOLEAN Ie7(VOID) { return ShStyle == STYLE_AERO; }
-static LONG TabW(RECT c) { return Ie7() ? MAX(70L, MIN(200L, (c.right - c.left - 260) / MAX(TabCount, 1))) : MAX(70L, MIN(220L, (c.right - c.left - 60) / MAX(TabCount, 1))); }
+static BOOLEAN Ie7(VOID) { return ShStyle == STYLE_AERO || ShStyle == STYLE_METRO; }
+static BOOLEAN Ie9(VOID) { return ShStyle == STYLE_METRO; }
+static LONG Ie9BoxRight(RECT c) { return c.left + 70 + CLAMP((c.right - c.left) * 38 / 100, 200, 440); }
+static LONG Ie9TabsRight(RECT c) { return c.right - 104 - 32; }
+static LONG TabW(RECT c) { if (Ie9()) return CLAMP((Ie9TabsRight(c) - Ie9BoxRight(c) - 8) / MAX(TabCount, 1), 60, 190); return Ie7() ? MAX(70L, MIN(200L, (c.right - c.left - 260) / MAX(TabCount, 1))) : MAX(70L, MIN(220L, (c.right - c.left - 60) / MAX(TabCount, 1))); }
 static RECT TabRect(RECT c, int i)
 {
     LONG w = TabW(c);
+    if (Ie9()) return MakeRect(Ie9BoxRight(c) + 6 + i * w, c.top + 6, w - 2, IE9_BAR - 6);
     if (Ie7()) return MakeRect(c.left + 56 + i * w, c.top + IE7_NAV + 3, w - 2, IE7_TABS - 3);
     return MakeRect(c.left + 8 + i * w, c.top + 6, w - 2, TAB_H - 6);
 }
@@ -963,6 +971,22 @@ static BOOLEAN Ie6Label(int id) { return id == BR_BACK || id == BR_SEARCH; }
 static LONG TbWidth(int id) { if (!Ie6()) return TB_W; return !id ? 8 : Ie6Label(id) ? 34 + FontMeasure(Apxw.FontUi, id == BR_BACK ? "Back" : "Search") + 8 : 38; }
 static RECT ButtonRect(RECT c, int id)
 {
+    if (Ie9()) {
+        LONG L = c.left + 70, R = Ie9BoxRight(c), y = c.top + 9;
+        switch (id) {
+        case BR_BACK: return MakeRect(c.left + 6, c.top + 5, 32, 32);
+        case BR_FORWARD: return MakeRect(c.left + 41, c.top + 9, 24, 24);
+        case BR_ADDRESS: return MakeRect(L + 26, y + 2, R - 70 - (L + 26), 20);
+        case BR_SEARCH: return MakeRect(R - 66, y, 22, 24);
+        case BR_REFRESH: return MakeRect(R - 44, y, 22, 24);
+        case BR_STOP: return MakeRect(R - 22, y, 22, 24);
+        case BR_NEWTAB: { RECT t = TabRect(c, TabCount); return MakeRect(t.left + 2, c.top + 10, 26, 24); }
+        case BR_HOME: return MakeRect(c.right - 100, y, 30, 26);
+        case BR_GO: case BR_MBAR + 3: return MakeRect(c.right - 68, y, 30, 26);              /* Favorites: the star */
+        case BR_MENU: return MakeRect(c.right - 36, y, 30, 26);                             /* Tools: the gear */
+        }
+        return MakeRect(0, 0, 0, 0);
+    }
     if (Ie7()) {
         LONG sw = CLAMP((c.right - c.left) / 4, 140, 240), ty = c.top + IE7_NAV;
         switch (id) {
@@ -1531,6 +1555,116 @@ static VOID Orb(PSURFACE s, RECT r, BOOLEAN En, BOOLEAN Hot, BOOLEAN Left)
     GdiFillRect(s, MakeRect(Left ? cx : cx - a, cy - 2, a, 5), RGB(255, 255, 255));
 }
 
+/* IE9's round Back and Forward, flat for Metro: a white disc with the arrow in the frame's colour */
+static VOID Disc(PSURFACE s, RECT r, BOOLEAN En, BOOLEAN Hot, BOOLEAN Left, ULONG Ink)
+{
+    LONG rad = (r.right - r.left) / 2;
+    ULONG face = !En ? ARGB(70, 255, 255, 255) : Hot ? RGB(255, 255, 255) : ARGB(225, 255, 255, 255);
+    GdiRoundRect(s, r, rad, face, face);
+    if (Hot && En) GdiRoundFrame(s, InflateRectR(r, 1), rad + 1, ARGB(120, 255, 255, 255));
+    ULONG arrow = En ? Ink : ARGB(140, 255, 255, 255);
+    LONG cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, a = rad / 2;
+    for (LONG k = 0; k <= a; k++) {
+        LONG x = Left ? cx - a + k : cx + a - k;
+        GdiFillRect(s, MakeRect(x, cy - k, 1, 2 * k + 1), arrow);
+    }
+    GdiFillRect(s, MakeRect(Left ? cx : cx - a, cy - 2, a + 1, 5), arrow);
+}
+
+static VOID Ie9Hot(PSURFACE s, RECT r, BOOLEAN Hot, BOOLEAN Pressed)
+{
+    if (Hot || Pressed) GdiFillRect(s, r, ARGB(Pressed ? 90 : 50, 255, 255, 255));
+}
+
+static VOID PaintIe9(PSHWINDOW w, PSURFACE s, RECT c)
+{
+    RECT clip = s->Clip;
+    BOOLEAN loading = Load && Load->Phase < 3 && !Load->Cancel;
+    ULONG bar = ShColors.TitleBar | 0xFF000000;
+    ULONG ink = ShColors.TitleText | 0xFF000000;            /* white on the colour, or dark on a pale one */
+    RECT nav = MakeRect(c.left, c.top, c.right - c.left, IE9_BAR);
+    GdiFillRect(s, nav, bar);
+    GdiFillRect(s, MakeRect(nav.left, nav.bottom - 1, nav.right - nav.left, 1), ShMix(bar, RGB(0, 0, 0), 70) | 0xFF000000);
+    ULONG arrowInk = ShMix(bar, RGB(0, 0, 0), 40) | 0xFF000000;
+    Disc(s, ButtonRect(c, BR_BACK), HistPos > 0, w->Hot == BR_BACK, TRUE, arrowInk);
+    Disc(s, ButtonRect(c, BR_FORWARD), HistPos + 1 < HistCount, w->Hot == BR_FORWARD, FALSE, arrowInk);
+    /* the one box: the page's icon, the address, then Search, Refresh and Stop inside it */
+    RECT ar = ButtonRect(c, BR_ADDRESS), sr = ButtonRect(c, BR_SEARCH), xr = ButtonRect(c, BR_STOP);
+    RECT box = MakeRect(ar.left - 26, sr.top, xr.right - (ar.left - 26), sr.bottom - sr.top);
+    BOOLEAN focus = AddressFocus && ShIsActive(w);
+    GdiFillRect(s, box, RGB(255, 255, 255));
+    GdiRoundFrame(s, box, 0, focus ? (ShColors.Accent | 0xFF000000) : RGB(171, 173, 179));
+    RECT ac = MakeRect(ar.left, ar.top, ar.right - ar.left, ar.bottom - ar.top), cc;
+    if (IntersectRect(&cc, &clip, &ac)) { GdiSetClip(s, &cc); ShEditPaintBare(s, ar, &Address, focus, CaretOn); GdiSetClip(s, &clip); }
+    if (ShIcons.Browser16) GdiDrawImageScaled(s, ShIcons.Browser16, MakeRect(box.left + 5, box.top + 4, 16, 16), 255);
+    ULONG gi = RGB(80, 86, 96);
+    {   /* Search: a magnifier */
+        if (w->Hot == BR_SEARCH) GdiFillRect(s, InflateRectR(sr, -1), RGB(229, 241, 251));
+        LONG x = sr.left + 5, y = sr.top + 6;
+        GdiRoundFrame(s, MakeRect(x, y, 9, 9), 4, gi);
+        GdiLine(s, x + 8, y + 8, x + 12, y + 12, gi); GdiLine(s, x + 9, y + 8, x + 13, y + 12, gi);
+    }
+    {   /* Refresh: a round arrow */
+        RECT r = ButtonRect(c, BR_REFRESH);
+        if (w->Hot == BR_REFRESH) GdiFillRect(s, InflateRectR(r, -1), RGB(229, 241, 251));
+        LONG cx = r.left + 11, cy = r.top + 12;
+        GdiRoundFrame(s, MakeRect(cx - 6, cy - 6, 13, 13), 6, gi);
+        GdiFillRect(s, MakeRect(cx + 2, cy - 7, 5, 4), RGB(255, 255, 255));
+        GdiFillRect(s, MakeRect(cx + 3, cy - 9, 1, 5), gi); GdiFillRect(s, MakeRect(cx + 3, cy - 5, 5, 1), gi);
+    }
+    {   /* Stop: an X, lit while a page loads */
+        ULONG xc = loading ? (w->Hot == BR_STOP ? RGB(200, 40, 30) : gi) : RGB(190, 192, 198);
+        if (loading && w->Hot == BR_STOP) GdiFillRect(s, InflateRectR(xr, -1), RGB(229, 241, 251));
+        LONG x = xr.left + 6, y = xr.top + 7;
+        for (LONG d = 0; d < 10; d++) { GdiFillRect(s, MakeRect(x + d, y + d, 2, 1), xc); GdiFillRect(s, MakeRect(x + 9 - d, y + d, 2, 1), xc); }
+    }
+    /* the tabs, beside the box: the open one white, joined to the page; the others the frame's colour, lighter */
+    for (int i = 0; i < TabCount; i++) {
+        RECT t = TabRect(c, i);
+        BOOLEAN on = i == Cur, hot = w->Hot == BR_TAB + i || w->Hot == BR_TABCLOSE + i;
+        if (on) GdiFillRect(s, MakeRect(t.left, t.top, t.right - t.left, t.bottom - t.top + 1), RGB(255, 255, 255));
+        else GdiFillRect(s, MakeRect(t.left, t.top + 2, t.right - t.left, t.bottom - t.top - 3), ARGB(hot ? 90 : 50, 255, 255, 255));
+        if (ShIcons.Browser16) GdiDrawImageScaled(s, ShIcons.Browser16, MakeRect(t.left + 7, t.top + 9, 16, 16), 255);
+        FontDrawFit(s, Apxw.FontUi, t.left + 28, t.top + 21, TabTitle(i), on ? RGB(20, 20, 24) : ink, t.right - t.left - (on && TabCount > 1 ? 54 : 34));
+        if (on && TabCount > 1) {
+            RECT x = TabCloseRect(c, i);
+            ULONG xc = w->Hot == BR_TABCLOSE + i ? RGB(200, 40, 30) : RGB(110, 114, 122);
+            for (LONG d = 0; d < 7; d++) { GdiFillRect(s, MakeRect(x.left + 5 + d, x.top + 5 + d, 2, 1), xc); GdiFillRect(s, MakeRect(x.left + 11 - d, x.top + 5 + d, 2, 1), xc); }
+        }
+    }
+    if (TabCount < MAX_TABS) {                              /* the new tab: a little blank tab */
+        RECT n = ButtonRect(c, BR_NEWTAB);
+        GdiFillRect(s, n, ARGB(w->Hot == BR_NEWTAB ? 110 : 45, 255, 255, 255));
+    }
+    /* Home, Favorites and Tools: plain glyphs in the frame's ink */
+    {
+        RECT r = ButtonRect(c, BR_HOME);
+        Ie9Hot(s, r, w->Hot == BR_HOME, FALSE);
+        LONG cx = (r.left + r.right) / 2, y = r.top + 5;
+        for (LONG k = 0; k < 8; k++) GdiFillRect(s, MakeRect(cx - k, y + k, 2 * k + 1, 1), ink);          /* the roof */
+        GdiFillRect(s, MakeRect(cx - 6, y + 8, 13, 8), ink);                                                /* the walls */
+        GdiFillRect(s, MakeRect(cx - 2, y + 11, 4, 5), bar);                                                /* the door */
+    }
+    {
+        RECT r = ButtonRect(c, BR_GO);
+        Ie9Hot(s, r, w->Hot == BR_GO, FALSE);
+        LONG cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2 - 1;
+        for (LONG k = 0; k < 7; k++) GdiFillRect(s, MakeRect(cx - k / 2, cy - 7 + k, k + 1, 1), ink);     /* a five-pointed star, filled */
+        GdiFillRect(s, MakeRect(cx - 8, cy - 1, 17, 3), ink);
+        for (LONG k = 0; k < 3; k++) GdiFillRect(s, MakeRect(cx - 6 + k, cy + 2 + k, 13 - 2 * k, 1), ink);
+        for (LONG k = 0; k < 4; k++) { GdiFillRect(s, MakeRect(cx - 5 + k / 2, cy + 5 + k, 3, 1), ink); GdiFillRect(s, MakeRect(cx + 3 - k / 2, cy + 5 + k, 3, 1), ink); }
+    }
+    {
+        RECT r = ButtonRect(c, BR_MENU);
+        Ie9Hot(s, r, w->Hot == BR_MENU, FALSE);
+        LONG cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+        static const signed char tx[8] = { 0, 5, 7, 5, 0, -5, -7, -5 }, ty[8] = { -7, -5, 0, 5, 7, 5, 0, -5 };
+        for (int k = 0; k < 8; k++) GdiFillRect(s, MakeRect(cx + tx[k] - 1, cy + ty[k] - 1, 3, 3), ink);  /* the teeth */
+        GdiRoundRect(s, MakeRect(cx - 5, cy - 5, 11, 11), 5, ink, ink);                                     /* the wheel */
+        GdiRoundRect(s, MakeRect(cx - 2, cy - 2, 5, 5), 2, bar, bar);                                       /* the hole */
+    }
+}
+
 static VOID PaintIe7(PSHWINDOW w, PSURFACE s, RECT c)
 {
     RECT clip = s->Clip;
@@ -1614,6 +1748,7 @@ static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
 {
     RECT clip = s->Clip;
     BOOLEAN loading = Load && Load->Phase < 3 && !Load->Cancel;
+    if (Ie9()) { PaintIe9(w, s, c); goto bars; }
     if (Ie7()) { PaintIe7(w, s, c); goto bars; }
     /* the menu bar */
     GdiFillRect(s, MakeRect(c.left, c.top, c.right - c.left, MENU_H + TOOL_H + ADDR_H), FACE);
@@ -1718,7 +1853,7 @@ bars:
     }
     PaintScrollbar(s, c);
     /* the status bar: where a link goes or how loading is going; the progress; the zone */
-    {
+    if (!Ie9()) {
         RECT st = MakeRect(c.left, c.bottom - STATUS_H, c.right - c.left, STATUS_H);
         GdiFillRect(s, st, FACE);
         CHAR t[400];
@@ -1760,6 +1895,21 @@ bars:
 static int HitTest(PSHWINDOW w, LONG x, LONG y, RECT c)
 {
     UNREFERENCED_PARAMETER(w);
+    if (Ie9() && y < c.top + IE9_BAR) {
+        for (int i = 0; i < TabCount; i++) {
+            RECT t = TabRect(c, i), xr = TabCloseRect(c, i);
+            if (i == Cur && TabCount > 1 && PtInRect(&xr, x, y)) return BR_TABCLOSE + i;
+            if (PtInRect(&t, x, y)) return BR_TAB + i;
+        }
+        static const int ids9[] = { BR_BACK, BR_FORWARD, BR_SEARCH, BR_REFRESH, BR_STOP, BR_ADDRESS, BR_NEWTAB, BR_HOME, BR_GO, BR_MENU };
+        for (ULONG i = 0; i < ARRAYSIZE(ids9); i++) {
+            RECT r = ButtonRect(c, ids9[i]);
+            if (ids9[i] == BR_ADDRESS) { r.left -= 26; r = InflateRectR(r, 3); }
+            if (ids9[i] == BR_NEWTAB && TabCount >= MAX_TABS) continue;
+            if (PtInRect(&r, x, y)) return ids9[i];
+        }
+        return 0;
+    }
     if (Ie7() && y < c.top + IE7_NAV + IE7_TABS) {
         if (y >= c.top + IE7_NAV) {
             for (int i = 0; i < TabCount; i++) {
@@ -2007,7 +2157,7 @@ static VOID Click(PSHWINDOW w, int id, LONG x, LONG y, BOOLEAN Dbl)
     case BR_BACK: GoHistory(-1); break;
     case BR_FORWARD: GoHistory(1); break;
     case BR_STOP: if (Load && Load->Phase < 3) { Load->Cancel = TRUE; strcpy(Status, "Stopped."); } break;
-    case BR_SEARCH: Navigate(AddressSearchUrl(), NULL, 0); break;
+    case BR_SEARCH: if (Ie9()) { GoAddress(); break; } Navigate(AddressSearchUrl(), NULL, 0); break;     /* IE9's one box: search for what's typed */
     case BR_MBAR: case BR_MBAR + 1: case BR_MBAR + 2: case BR_MBAR + 3: case BR_MBAR + 4: case BR_MBAR + 5: {
         static SH_MENU_ITEM m[8], fav[ARRAYSIZE(Engines) + 2];
         ULONG k = 0;

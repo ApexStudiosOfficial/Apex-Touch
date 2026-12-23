@@ -162,9 +162,9 @@ BOOLEAN ShThemeAllowedFor(int Edition, ULONG Theme)
     /* ApexOS Touch: ApexOS Basic and Classic always; the Aero glass themes when the computer can show them - and not in
        Home Basic, which, like Vista's, has no glass */
     if (Theme >= SH_THEME_COUNT || !ShThemes[Theme].Name) return FALSE;
-    if (ShThemes[Theme].Style == STYLE_CLASSIC || ShThemes[Theme].Basic) return TRUE;
-    if (Edition == ED_HOME) return FALSE;
-    return ShThemes[Theme].Style == STYLE_AERO && ShAeroCapable(NULL, 0);
+    UNREFERENCED_PARAMETER(Edition);
+    if (ShThemes[Theme].Plus) return FALSE;
+    return TRUE;                                    /* ApexOS Touch: the Metro themes need no special hardware - every edition has them all */
 }
 
 BOOLEAN ShThemeAllowed(ULONG Theme)

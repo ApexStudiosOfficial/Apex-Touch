@@ -89,23 +89,22 @@ static VOID DrawGhost(PSURFACE s, PSHWINDOW w);
 
 /* ------------------------------------------------------------ themes */
 APX_THEME ShThemes[SH_THEME_COUNT] = {
-    /* ApexOS Touch's themes: ApexOS Basic first (the default: Aero's shapes, opaque, for any computer),
-       then the six Aero themes - ApexOS Touch, Landscapes, Nature, Architecture, Scenes, Characters - and ApexOS Classic. Aero is offered only when the
-       computer can show it (ShAeroCapable). Custom themes follow in the slots after them. */
-    { "ApexOS Basic", "Pale blue windows and a slate taskbar, for any computer", L"\\SystemRoot\\WEB\\LIGHT.JPG", L"\\SystemRoot\\WEB\\THUMB1.AIM",
-      { 186, 204, 228 }, { 12, 14, 18 }, { 40, 120, 215 }, STYLE_AERO, FALSE, .Basic = TRUE },
-    { "ApexOS Touch", "Sky-blue glass, and threads of light across a bright blue", L"\\SystemRoot\\WEB\\LIGHT.JPG", L"\\SystemRoot\\WEB\\THUMB1.AIM",
-      { 64, 148, 230 }, { 8, 10, 14 }, { 40, 120, 215 }, STYLE_AERO, FALSE },
-    { "Landscapes", "Plum glass, and flat mountains under a banded dawn", L"\\SystemRoot\\WEB\\FLATPEAK.JPG", L"\\SystemRoot\\WEB\\THUMB2.AIM",
-      { 104, 78, 160 }, { 8, 10, 14 }, { 104, 96, 190 }, STYLE_AERO, FALSE },
-    { "Nature", "Leaf-green glass, and big flat leaves on spring green", L"\\SystemRoot\\WEB\\FLATLEAF.JPG", L"\\SystemRoot\\WEB\\THUMB3.AIM",
-      { 72, 156, 64 }, { 8, 10, 14 }, { 64, 150, 60 }, STYLE_AERO, FALSE },
-    { "Architecture", "Magenta glass, and a flat skyline at dusk", L"\\SystemRoot\\WEB\\FLATCITY.JPG", L"\\SystemRoot\\WEB\\THUMB4.AIM",
-      { 168, 40, 110 }, { 8, 10, 14 }, { 190, 40, 120 }, STYLE_AERO, FALSE },
-    { "Scenes", "Orange glass, and sunset dunes in flat bands", L"\\SystemRoot\\WEB\\FLATDUNE.JPG", L"\\SystemRoot\\WEB\\THUMB5.AIM",
-      { 214, 132, 64 }, { 8, 10, 14 }, { 220, 110, 40 }, STYLE_AERO, FALSE },
-    { "Characters", "Teal glass, and bright shapes tumbling across teal", L"\\SystemRoot\\WEB\\FLATPLAY.JPG", L"\\SystemRoot\\WEB\\THUMB14.AIM",
-      { 0, 150, 150 }, { 8, 10, 14 }, { 0, 160, 160 }, STYLE_AERO, FALSE },
+    /* ApexOS Touch's themes: Windows 8's Metro look (flat coloured frames, the Start screen) - ApexOS Touch first (the
+       default), its Dark one, the five picture themes, then ApexOS Classic. Custom themes follow in the slots after them. */
+    { "ApexOS Touch", "Flat blue frames, and threads of light across a bright blue", L"\\SystemRoot\\WEB\\LIGHT.JPG", L"\\SystemRoot\\WEB\\THUMB1.AIM",
+      { 41, 128, 224 }, { 16, 50, 96 }, { 41, 128, 224 }, STYLE_METRO, FALSE },
+    { "ApexOS Touch Dark", "Charcoal frames, and rings and swirls on deep blue", L"\\SystemRoot\\WEB\\METROD.JPG", L"\\SystemRoot\\WEB\\THUMB9.AIM",
+      { 70, 110, 220 }, { 20, 20, 24 }, { 70, 120, 235 }, STYLE_METRO, TRUE },
+    { "Landscapes", "Plum frames, and flat mountains under a banded dawn", L"\\SystemRoot\\WEB\\FLATPEAK.JPG", L"\\SystemRoot\\WEB\\THUMB2.AIM",
+      { 104, 78, 160 }, { 44, 30, 72 }, { 120, 96, 200 }, STYLE_METRO, FALSE },
+    { "Nature", "Leaf-green frames, and big flat leaves on spring green", L"\\SystemRoot\\WEB\\FLATLEAF.JPG", L"\\SystemRoot\\WEB\\THUMB3.AIM",
+      { 56, 140, 52 }, { 22, 60, 22 }, { 64, 150, 60 }, STYLE_METRO, FALSE },
+    { "Architecture", "Magenta frames, and a flat skyline at dusk", L"\\SystemRoot\\WEB\\FLATCITY.JPG", L"\\SystemRoot\\WEB\\THUMB4.AIM",
+      { 168, 40, 110 }, { 70, 16, 46 }, { 190, 40, 120 }, STYLE_METRO, FALSE },
+    { "Scenes", "Orange frames, and sunset dunes in flat bands", L"\\SystemRoot\\WEB\\FLATDUNE.JPG", L"\\SystemRoot\\WEB\\THUMB5.AIM",
+      { 214, 110, 40 }, { 90, 44, 16 }, { 220, 110, 40 }, STYLE_METRO, FALSE },
+    { "Characters", "Teal frames, and bright shapes tumbling across teal", L"\\SystemRoot\\WEB\\FLATPLAY.JPG", L"\\SystemRoot\\WEB\\THUMB14.AIM",
+      { 0, 140, 140 }, { 0, 60, 62 }, { 0, 160, 160 }, STYLE_METRO, FALSE },
     { "ApexOS Classic", "Grey buttons and a blue title bar, as in earlier versions", NULL, L"\\SystemRoot\\WEB\\THUMB13.AIM",
       { 10, 36, 106 }, { 212, 208, 200 }, { 10, 36, 106 }, STYLE_CLASSIC, FALSE, .Background = 0xFF3A6EA5, .Look = LOOK_Y2K },
 };
@@ -3082,6 +3081,7 @@ static VOID SubInvoke(int Index)
 static VOID ToggleMenu(BOOLEAN Open)
 {
     if (MenuOpen == Open) return;
+    if (Open) PcSettingsLeave();                      /* ApexOS Touch: the Windows key leaves PC settings for the Start screen */
     MenuOpen = Open;
     if (Open) { SmOpened(); MenuOpenedAt = KeQueryTickCount(); MenuSlowMo = ShiftDown ? 10 : 1; }
     ShInvalidate(Open ? MenuAnimArea() : InflateRectR(MenuRect(), 12));
@@ -4392,6 +4392,7 @@ static VOID HandleKey(PKEYBOARD_INPUT_DATA k)
         if (code == 0x26) ShPowerCommand(SM_CMD_LOCK);
         else if (code == 0x20) ShowDesktop();
         else if (code == 0x1E) ShAcShow(0);                  /* Win+A (Milestone 27) */
+        else if (code == 0x17 && ShStyle == STYLE_METRO) { ToggleMenu(FALSE); ShOpenWindow(&PcSettingsWindow); }   /* Win+I: ApexOS Touch's PC settings */
         else if (code == 0x31) ShAcShow(1);                  /* Win+N */
         else if (code == 0x12) ShLaunchProgram(ShFindProgram("explorer.exe"));
         else if (code == 0x13) { ToggleMenu(FALSE); ShShowRunDialog(); }
@@ -4443,6 +4444,7 @@ static VOID HandleKey(PKEYBOARD_INPUT_DATA k)
         if (code == 0x01 && !e0) { ToggleMenu(FALSE); return; }
         if (ev.Ch || code == 0x1C) return;
     }
+    if (FullWin && IsVisible(FullWin) && FullWin->Key && !MenuOpen) { FullWin->Key(FullWin, &ev); return; }   /* a full-screen window has the keyboard (ApexOS Touch: PC settings) */
     PSHWINDOW top = TopWindow();
     if (DesktopFocused || !top) { DesktopKey(&ev); return; }
     if (top->Key) top->Key(top, &ev);
@@ -5735,6 +5737,7 @@ VOID DesktopThread(PVOID Context)
     SystemRestoreInitialize();
     ThemeCreatorInitialize();
     ApxVerInitialize();
+    PcSettingsInitialize();
     AppearanceInitialize();
     ScreenSaverInitialize();
     NotepadInitialize();
