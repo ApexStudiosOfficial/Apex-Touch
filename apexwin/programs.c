@@ -120,6 +120,8 @@ static const SH_PROGRAM BuiltIn[] = {
     { "Date and Time", "timedate.cpl", "The time zone, daylight saving time and internet time", &ShIcons.Clock, &DateTimeWindow, NULL, PC_CONTROL, FALSE },
     { "Taskbar and Start Menu", "taskbar", "Auto-hide, button size, location and clock", &ShIcons.Taskbar, &TaskbarPropsWindow, NULL, PC_CONTROL, FALSE },
 };
+_Static_assert(ARRAYSIZE(BuiltIn) + 32 <= SH_MAX_PROGRAMS, "SH_MAX_PROGRAMS: room for the built-in programs and the installed ones");
+
 SH_PROGRAM ShPrograms[SH_MAX_PROGRAMS];
 ULONG ShProgramCount;
 ULONG ShProgramUses[SH_MAX_PROGRAMS];               /* for the start menu's recently used list */

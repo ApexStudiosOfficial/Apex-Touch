@@ -190,7 +190,7 @@ typedef struct _SH_PROGRAM {
     UCHAR Folder;               /* PC_INSTALLED: its Start menu folder (ShProgramFolders) */
     PCSTR Extensions;           /* installed: the file types it opens, ".rtf .txt" */
 } SH_PROGRAM;
-#define SH_MAX_PROGRAMS 96
+#define SH_MAX_PROGRAMS 160     /* the built-in programs (97 since ApexOS Touch) and the installed ones; programs.c checks it */
 extern SH_PROGRAM ShPrograms[SH_MAX_PROGRAMS];
 extern ULONG ShProgramCount;
 extern ULONG ShProgramUses[SH_MAX_PROGRAMS];
