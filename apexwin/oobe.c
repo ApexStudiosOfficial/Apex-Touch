@@ -23,6 +23,8 @@ enum { F_NAME, F_PW, F_PW2, F_PC };
 
 SHWINDOW OobeWindow;
 static int Page, Focus, PicSel = 1, WallSel = 1, UpdSel, LocSel, ZoneSel;
+/* ApexOS Touch: the six pictures offered - ApexOS Touch's own, then the picture themes (not the Dark one's) */
+static int WallTheme(int Slot) { return Slot <= 1 ? 0 : Slot; }
 static SH_EDIT NameEdit, PwEdit, Pw2Edit, PcEdit;
 static BOOLEAN PcTouched;
 static CHAR Msg[160], Migrated[64];
@@ -135,7 +137,7 @@ static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
             if (r.bottom > bd.bottom) break;
             if (i + 1 == WallSel) GdiRoundRect(s, InflateRectR(r, 3), 4, RGB(150, 200, 250), RGB(90, 150, 230));
             else if (w->Hot == O_WALL + i) GdiRoundRect(s, InflateRectR(r, 3), 4, RGB(220, 236, 252), RGB(200, 224, 250));
-            if (!WallThumb[i] && ShThemes[i + 1].Thumbnail) WallThumb[i] = ShLoadImageFile(ShThemes[i + 1].Thumbnail);
+            if (!WallThumb[i] && ShThemes[WallTheme(i + 1)].Thumbnail) WallThumb[i] = ShLoadImageFile(ShThemes[WallTheme(i + 1)].Thumbnail);
             if (WallThumb[i]) GdiDrawImageScaled(s, WallThumb[i], r, 255);
             else GdiFillRect(s, r, RGB(60, 90, 140));
         }
@@ -246,7 +248,7 @@ static VOID Finish(VOID)
     CHAR pc[24];
     if (PcEdit.Len) strncpy(pc, PcEdit.Text, sizeof(pc) - 1), pc[sizeof(pc) - 1] = 0; else ComputerName(pc, sizeof(pc));
     DtSetZone(ZoneSel);
-    NTSTATUS st = SetupCreateFirstAccountEx(NameEdit.Text, PwEdit.Text, pc, PicSel, WallSel, LocSel);
+    NTSTATUS st = SetupCreateFirstAccountEx(NameEdit.Text, PwEdit.Text, pc, PicSel, WallTheme(WallSel), LocSel);
     if (!NT_SUCCESS(st)) {
         _snprintf(Msg, sizeof(Msg), "Your account couldn't be saved on drive C: (status %08X).", st);
         Finishing = FALSE;
