@@ -9,6 +9,7 @@
  * raw input thread.
  */
 #include "shell.h"
+static BOOLEAN ShAnimationsChosen(VOID);
 #include "asp.h"
 
 #define MAX_DESK    128
@@ -581,7 +582,7 @@ static VOID ShLoadSettingsFile(VOID)
                 ShGadgetX[g] = xy[0]; ShGadgetY[g] = xy[1];
             }
         }
-        else if (!_stricmp(buf, "Animations")) ShAnimations = v != 0;
+        else if (!_stricmp(buf, "Motion")) ShAnimations = v != 0;          /* (a new name: older builds wrote "Animations=0" whatever was chosen, so that's ignored) */
         else if (!_stricmp(buf, "ShowHidden")) ShShowHiddenFiles = v != 0;
         else if (!_stricmp(buf, "ShowSuperHidden")) ShShowSuperHidden = v != 0;
         else if (!_stricmp(buf, "FullPathTitle")) ShFullPathTitle = v != 0;
@@ -622,8 +623,8 @@ NTSTATUS ShSaveSettings(VOID)
         n += _snprintf(text + n, sizeof(text) - n, "[Display]\r\n");
         if (ShSavedResW) n += _snprintf(text + n, sizeof(text) - n, "Width=%u\r\nHeight=%u\r\n", ShSavedResW, ShSavedResH);
         n += _snprintf(text + n, sizeof(text) - n, "Scale=%u\r\nColors=%u\r\nClearType=%u\r\n", ShDisplayScale, ShColorDepth, Apxw.ClearType ? 1 : 0);
-        n += _snprintf(text + n, sizeof(text) - n, "Accelerate3D=%u\r\nAnimations=%u\r\nFollowWindow=%u\r\n",
-                       ShAccelerate3d ? 1 : 0, ShAnimations ? 1 : 0, ShAutoResize ? 1 : 0);
+        n += _snprintf(text + n, sizeof(text) - n, "Accelerate3D=%u\r\nMotion=%u\r\nFollowWindow=%u\r\n",
+                       ShAccelerate3d ? 1 : 0, ShAnimationsChosen() ? 1 : 0, ShAutoResize ? 1 : 0);
         n += _snprintf(text + n, sizeof(text) - n, "ShowHidden=%u\r\nShowSuperHidden=%u\r\nFullPathTitle=%u\r\n",
                        ShShowHiddenFiles ? 1 : 0, ShShowSuperHidden ? 1 : 0, ShFullPathTitle ? 1 : 0);
         n += _snprintf(text + n, sizeof(text) - n, "KeyDelay=%u\r\nKeyRate=%u\r\nCaretBlink=%u\r\n", ShKeyRepeatDelay, ShKeyRepeatRate, ShCaretBlink);
@@ -3549,6 +3550,8 @@ static ULONG DeskSelectedPaths(WCHAR (*Buf)[260], PCWSTR *Ptrs, ULONG Max)
 SH_BACKDROP_FN ShSetupBackdrop;
 BOOLEAN ShSetup16 = TRUE;
 static BOOLEAN SavedAnimations = FALSE, InSetupLook;
+/* what to save: the user's choice, not Setup's 16-colour stillness */
+static BOOLEAN ShAnimationsChosen(VOID) { return InSetupLook ? SavedAnimations : ShAnimations; }
 static ULONG SavedTheme;
 /* ApexOS Touch: the disc's Setup in 16 colours with nothing animated (Windows 2000's); the GUI Setup and the
    OOBE from the hard disk in full colour. Setup's wizard stays in Classic Y2K either way. */
