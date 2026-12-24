@@ -538,13 +538,29 @@ static VOID Metro2012Ring(PSURFACE s, LONG Cx, LONG Cy, LONG R, ULONG Ms)
     }
 }
 
+/* the boot screen's mark: the logo in plain white (Windows 8.1 to 11 show theirs white on black) */
+static PAPXIMAGE BootMark(VOID)
+{
+    static PAPXIMAGE white;
+    PAPXIMAGE src = Apxw.Logo;
+    if (white || !src) return white ? white : Apxw.OrbBig;
+    ULONG n = (ULONG)(src->Width * src->Height);
+    PAPXIMAGE w = ExAllocatePoolWithTag(NonPagedPool, sizeof(APXIMAGE) + n * 4, 'tWgL');
+    if (!w) return src;
+    *w = *src;
+    w->Bits = (PULONG)(w + 1);
+    for (ULONG i = 0; i < n; i++) { ULONG a = src->Bits[i] >> 24; w->Bits[i] = a << 24 | a << 16 | a << 8 | a; }   /* premultiplied white */
+    white = w;
+    return white;
+}
+
 static VOID VistaSplash(VOID)
 {
     PSURFACE s = Apxw.Back;
     LONG W = Apxw.Width, H = Apxw.Height;
     RECT full = { 0, 0, W, H };
     GdiFillRect(s, full, RGB(0, 0, 0));
-    PAPXIMAGE mark = Apxw.Logo ? Apxw.Logo : Apxw.OrbBig;
+    PAPXIMAGE mark = BootMark();
     LONG logo = 112, cy = H / 2 - 70;
     if (mark) GdiDrawImageScaled(s, mark, MakeRect(W / 2 - logo / 2, cy - logo / 2, logo, logo), 255);
     PCSTR name = "ApexOS Touch";

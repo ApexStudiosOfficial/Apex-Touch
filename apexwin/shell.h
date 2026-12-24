@@ -777,6 +777,11 @@ BOOLEAN SetupGuiPending(VOID);                 /* ...when \SystemRoot\GUISETUP.I
 VOID ShFirstBootSelectUser(PCSTR Name);      /* shell.c: First Boot's new account, before Ultimate's extras go in */
 VOID ShFirstBootDone(BOOLEAN HasPassword);   /* shell.c: load what First Boot saved and go to the desktop */
 VOID SetupStartTextMode(VOID);
+BOOLEAN UpFinishPending(VOID);              /* an upgrade from the running ApexOS finishes after its restart (upfinish.c) */
+int     UpFinishStage(VOID);
+VOID    UpFinishBegin(VOID);
+VOID    UpFinishDone(VOID);
+VOID    ShShowStartScreen(VOID);           /* shell.c: the Start screen, opened */
 VOID SetupStartWizard(VOID);        /* ApexOS Touch: Vista's Setup, no text screens */      /* Apex99: Setup from the disc starts in its text screens (setup.c) */
 PSURFACE SetupBuildBackground(LONG W, LONG H);
 PSURFACE SetupBuildToyBackground(LONG W, LONG H, PCSTR Tag);   /* ApexOS Touch: the GUI Setup's and the OOBE's */

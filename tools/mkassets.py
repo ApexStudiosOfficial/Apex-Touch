@@ -1457,13 +1457,13 @@ def make_icons(root):
              ('MAIL', 'MAIL16'), ('THEMES', 'THEM16'), ('SYSTEM', 'SYST16'), ('FOLDOPT', 'FOPT16')]
     # ApexOS Touch: the base icons are Vista's style (vistaicons.py, Aero's and Basic's); the W2K sets (Classic's)
     # are still Apex99's drawings (w2kicons.py)
-    import vistaicons
+    import win8icons
     def both(name, size, leaf):
         out = os.path.join(root, leaf + '.AIM')
         iconsets.write_variants(w2kicons.draw(name, size), size, out, save_apxi)
         global ICON_SETS
         ICON_SETS = False
-        _finish_icon(vistaicons.draw(name, size), size, out)
+        _finish_icon(win8icons.draw(name, size), size, out)
         ICON_SETS = True
     for big, small in pairs:
         both(big, 48, big)
