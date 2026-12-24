@@ -146,8 +146,9 @@ static VOID PaintClock(PSURFACE s, LONG e)
     RECT r = ClockRect();
     LONG dx = -(256 - e) * 60 / 256;                     /* in from the left, settling */
     OffsetRect(&r, dx, 0);
-    ULONG a = (ULONG)(e * 255 / 256);
-    GdiFillRect(s, r, A(RGB(17, 17, 17), a * 235 / 255));
+    ULONG a = e ? 255 : 0;
+    OffsetRect(&r, -(256 - e) * (r.right + 10) / 256 - dx, 0);   /* slides in from the left edge (no fading) */
+    GdiFillRect(s, r, A(RGB(17, 17, 17), 240));
     LoadFonts();
     CHAR day[16], date[24], tm[8];
     DayDate(day, date, tm);
@@ -166,25 +167,27 @@ static VOID PaintBar(PSURFACE s)
     LONG solid = State == ST_BAR ? Ease(Prog(SolidSince, 180)) : 0;
     LONG out = Leaving ? 256 - Ease(Prog(LeaveSince, 160)) : 256;
     RECT b = BarRect();
-    if (solid) GdiFillRect(s, b, A(RGB(17, 17, 17), (ULONG)(solid * out / 256) * 255 / 256));
+    if (solid) { LONG bx = (256 - solid * out / 256) * BAR_W / 256; b.left += bx; b.right += bx; GdiFillRect(s, b, RGB(17, 17, 17) | 0xFF000000); }   /* slides in (no fading) */
     for (int i = 0; i < C_COUNT; i++) {
         /* each charm slides in from the edge, a moment after the one before (from the corner pointed at) */
         int order = i;
         LONG e = Ease(Prog(Since + order * 22, 260)) * out / 256;
         RECT c = CharmRect(i);
         LONG dx = (256 - e) * 46 / 256;
-        ULONG a = (ULONG)(e * 255 / 256);
+        ULONG a = e ? 255 : 0;                       /* slides, never fades */
+        LONG bx = State == ST_BAR ? (256 - solid * out / 256) * BAR_W / 256 : 0;
+        dx += bx;
         BOOLEAN hot = Hot == EL_CHARM + i || Sel == i;
         if (State == ST_BAR && hot) GdiFillRect(s, c, A(RGB(255, 255, 255), a * 40 / 255));
         if (i == C_START && State == ST_BAR && solid) {     /* the Start charm: a square of the accent behind it */
             RECT q = MakeRect(c.left + BAR_W / 2 - 22 + dx, c.top + 10, 44, 44);
-            GdiFillRect(s, q, A(ShColors.Accent, a * solid / 256));
+            GdiFillRect(s, q, A(ShColors.Accent, 255));
         }
         Glyph(s, i, c.left + BAR_W / 2 + dx, c.top + 32, RGB(255, 255, 255), a);
         if (State == ST_BAR) {
             PCSTR n = CharmName(i);
             LONG w = FontMeasure(Apxw.FontUi, n);
-            FontDraw(s, Apxw.FontUi, c.left + BAR_W / 2 - w / 2 + dx, c.top + 72, n, A(RGB(255, 255, 255), a * solid / 256));
+            FontDraw(s, Apxw.FontUi, c.left + BAR_W / 2 - w / 2 + dx, c.top + 72, n, RGB(255, 255, 255) | 0xFF000000);
         }
     }
     if (State == ST_BAR) PaintClock(s, Ease(Prog(SolidSince + 40, 300)) * out / 256);
@@ -252,7 +255,7 @@ static VOID PaintPane(PSURFACE s)
         LONG ei = Ease(Prog(Since + 80 + i * 40, 320));
         RECT r = ItemRect(i);
         OffsetRect(&r, dx + (256 - ei) * 40 / 256, 0);
-        ULONG a = (ULONG)(ei * 255 / 256);
+        ULONG a = 255;
         if (Hot == EL_ITEM + i || Sel == i) GdiFillRect(s, r, A(dark ? RGB(255, 255, 255) : RGB(0, 0, 0), a * 30 / 255));
         const ITEM *it = Pane == PANE_SETTINGS ? &SettingsItems[i] : &DeviceItems[i];
         FontDraw(s, Pane == PANE_DEVICES ? Apxw.FontDisplay : Apxw.FontUi, r.left + 8, r.top + (Pane == PANE_DEVICES ? 30 : 26), it->Text, A(ink, a));
@@ -268,11 +271,11 @@ static VOID PaintPane(PSURFACE s)
     if (Pane == PANE_SHARE) {
         LONG ei = Ease(Prog(Since + 80, 320));
         RECT r = MakeRect(p.left + 32 + (256 - ei) * 40 / 256, p.top + 140, p.right - 24, p.top + 240);
-        ShDrawWrapped(s, Apxw.FontUi, r.left, r.top + 18, r.right - r.left - 8, "Nothing can be shared from the desktop. Open a picture or a page, and share it from there.", A(ink, (ULONG)(ei * 255 / 256)), 5);
+        ShDrawWrapped(s, Apxw.FontUi, r.left, r.top + 18, r.right - r.left - 8, "Nothing can be shared from the desktop. Open a picture or a page, and share it from there.", A(ink, 255), 5);
     }
     if (Pane == PANE_SETTINGS) {
         LONG eq = Ease(Prog(Since + 160, 340));
-        ULONG a = (ULONG)(eq * 255 / 256);
+        ULONG a = 255;
         for (int i = 0; i < 6; i++) {
             RECT q = QuickRect(i);
             OffsetRect(&q, dx + (256 - eq) * 30 / 256, 0);
