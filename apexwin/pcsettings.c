@@ -120,7 +120,7 @@ static RECT VolumeRect(RECT c) { return MakeRect(PageX(c), CONTENT_Y(c) + Pages[
 
 /* Personalize's pages */
 static RECT StartPreview(RECT c) { return MakeRect(PageX(c), CONTENT_Y(c), MIN(PageW(c), 440L), 160); }
-static RECT PatternRect(RECT c, int i) { RECT p = StartPreview(c); return MakeRect(p.left + i * 106, p.bottom + 20, 96, 60); }
+static RECT PatternRect(RECT c, int i) { RECT p = StartPreview(c); return MakeRect(p.left + i * 82, p.bottom + 20, 74, 56); }
 static RECT StartSwatch(RECT c, int i) { RECT p = PatternRect(c, 0); return MakeRect(p.left + (i % 8) * 42, p.bottom + 62 + (i / 8) * 42, 36, 36); }
 static RECT TilesRect(RECT c) { RECT s = StartSwatch(c, NSTART - 1); return MakeRect(PageX(c), s.bottom + 44, 50, 22); }
 static RECT WinSwatch(RECT c, int i) { return MakeRect(PageX(c) + (i % 6) * 48, CONTENT_Y(c) + 24 + (i / 6) * 48, 40, 40); }

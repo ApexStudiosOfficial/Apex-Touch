@@ -17,8 +17,8 @@
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 #endif
 
-SH_APPEARANCE ShAppearance = { FALSE, RGB(40, 160, 230), WS_THEME, 0, L"", RGB(26, 72, 128), WP_FILL, FALSE, RGB(30, 30, 34), SP_LINES, FALSE };
-const PCSTR ShStartPatterns[SP_COUNT] = { "Lines", "Circles", "Squares", "None" };
+SH_APPEARANCE ShAppearance = { FALSE, RGB(40, 160, 230), WS_THEME, 0, L"", RGB(26, 72, 128), WP_FILL, FALSE, RGB(30, 30, 34), SP_RIBBONS, FALSE };
+const PCSTR ShStartPatterns[SP_COUNT] = { "Ribbons", "Petals", "Lines", "Circles", "Squares", "None" };
 
 BOOLEAN ShMetro8(VOID) { return ShStyle == STYLE_METRO && ShLook != LOOK_METRO10; }
 
@@ -483,7 +483,7 @@ static const ULONG MetroStart[MCOLORS] = {
    with transparency and the colour intensity, and a little desktop to see it on; no Start screen */
 static BOOLEAN Wc2012;
 static RECT McStart(RECT c, int i) { return MakeRect(c.left + 24 + i * 36, c.top + 306, 30, 30); }
-static RECT McPattern(RECT c, int i) { return MakeRect(c.left + 24 + i * 124, c.top + 372, 110, 62); }
+static RECT McPattern(RECT c, int i) { return MakeRect(c.left + 24 + i * 96, c.top + 372, 86, 62); }
 static RECT McTiles(RECT c) { return MakeRect(c.left + 24, c.top + 470, 300, 18); }
 static RECT McPreview(RECT c) { return MakeRect(c.right - 24 - 250, c.top + 70, 250, 156); }
 
@@ -582,7 +582,7 @@ static VOID PaintMetro(PSHWINDOW w, PSURFACE s, RECT c)
         ULONG col = MetroStart[i];
         if (i == 0) {                                            /* the theme's: a shade of the accent */
             ULONG a = ShColors.Accent | 0xFF000000;
-            col = ShDark ? ShMix(a, RGB(12, 10, 16), 200) : ShMix(a, RGB(255, 255, 255), 214);
+            col = ShDark ? ShMix(a, RGB(10, 8, 18), 170) : ShMix(a, RGB(14, 10, 30), 110);
         }
         FlatSwatch(s, r, col, sel, w->Hot == MC_START + i);
         if (i == 0) FontDraw(s, Apxw.FontSmall, r.left + 2, r.bottom - 4, "Auto", ShDark ? RGB(255, 255, 255) : RGB(30, 30, 30));

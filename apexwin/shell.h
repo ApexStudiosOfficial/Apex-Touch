@@ -782,6 +782,18 @@ int     UpFinishStage(VOID);
 VOID    UpFinishBegin(VOID);
 VOID    UpFinishDone(VOID);
 VOID    ShShowStartScreen(VOID);           /* shell.c: the Start screen, opened */
+BOOLEAN ShStartIsOpen(VOID);
+/* charms.c: ApexOS Touch's charms (Windows 8 style) */
+BOOLEAN ShCharmsActive(VOID);
+VOID    ShCharmsPaint(PSURFACE s);
+VOID    ShCharmsClose(VOID);
+VOID    ShCharmsShow(int What);            /* 0 the bar (Win+C), 1 Settings, 2 Devices, 3 Share, 4 Search */
+VOID    ShCharmsMouse(LONG x, LONG y);
+BOOLEAN ShCharmsTick(VOID);
+int     ShCharmsHitTest(LONG x, LONG y);
+VOID    ShCharmsHover(int El);
+VOID    ShCharmsClick(int El, LONG x, LONG y);
+BOOLEAN ShCharmsKey(UCHAR Code, BOOLEAN E0);
 VOID SetupStartWizard(VOID);        /* ApexOS Touch: Vista's Setup, no text screens */      /* Apex99: Setup from the disc starts in its text screens (setup.c) */
 PSURFACE SetupBuildBackground(LONG W, LONG H);
 PSURFACE SetupBuildToyBackground(LONG W, LONG H, PCSTR Tag);   /* ApexOS Touch: the GUI Setup's and the OOBE's */
@@ -1009,7 +1021,7 @@ typedef struct _SH_APPEARANCE {
     BOOLEAN SchemeCustom;
     ULONG SchemeTitle, SchemeTitle2, SchemeFace, SchemeHot;
 } SH_APPEARANCE;
-enum { SP_LINES, SP_CIRCLES, SP_SQUARES, SP_NONE, SP_COUNT };
+enum { SP_RIBBONS, SP_PETALS, SP_LINES, SP_CIRCLES, SP_SQUARES, SP_NONE, SP_COUNT };   /* ApexOS Touch: Ribbons and Petals (the default), as Windows 8 had bold patterns */
 extern const PCSTR ShStartPatterns[SP_COUNT];
 VOID    SmWin8PaintPreview(PSURFACE s, RECT r);      /* smlayout.c: a little Start screen, for Window Color */
 ULONG   SmWin8Background(VOID);                     /* smlayout.c: the Start screen's background colour */

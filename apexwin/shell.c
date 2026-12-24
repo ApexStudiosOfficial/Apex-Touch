@@ -22,7 +22,7 @@ typedef enum {
     HP_NONE, HP_DESKTOP, HP_DESKICON, HP_TASKBAR, HP_ORB, HP_TASKBTN, HP_SHOWDESK, HP_MENU, HP_MENU_ITEM,
     HP_WIN_TITLE, HP_WIN_CLOSE, HP_WIN_MAX, HP_WIN_MIN, HP_WIN_CLIENT, HP_WIN_EDGE, HP_POPUP, HP_SUBPOPUP,
     HP_SPEAKER, HP_VOLUME, HP_NETTRAY, HP_FLAGTRAY, HP_APPTRAY, HP_BALLOON,
-    HP_CLOCK, HP_GADGET, HP_ACTION, HP_PREVIEW, HP_SNAPLAYOUT, HP_BATTRAY, HP_BATFLY, HP_NETFLY,
+    HP_CLOCK, HP_GADGET, HP_ACTION, HP_CHARMS, HP_PREVIEW, HP_SNAPLAYOUT, HP_BATTRAY, HP_BATFLY, HP_NETFLY,
 } HIT_PART;
 
 enum { EDGE_L = 1, EDGE_T = 2, EDGE_R = 4, EDGE_B = 8 };
@@ -581,7 +581,7 @@ static VOID ShLoadSettingsFile(VOID)
                 ShGadgetX[g] = xy[0]; ShGadgetY[g] = xy[1];
             }
         }
-        else if (!_stricmp(buf, "Animations")) ShAnimations = FALSE;            /* Apex99: windows aren't animated */
+        else if (!_stricmp(buf, "Animations")) ShAnimations = v != 0;
         else if (!_stricmp(buf, "ShowHidden")) ShShowHiddenFiles = v != 0;
         else if (!_stricmp(buf, "ShowSuperHidden")) ShShowSuperHidden = v != 0;
         else if (!_stricmp(buf, "FullPathTitle")) ShFullPathTitle = v != 0;
@@ -1017,7 +1017,7 @@ enum { ANIM_OPEN = 1, ANIM_CLOSE, ANIM_MIN, ANIM_RESTORE };
 static BOOLEAN AnimCapture(PSHWINDOW w);
 static VOID AnimStart(PSHWINDOW w, int Kind);
 static PSHWINDOW AnimHide;                   /* the window the animation draws instead */
-BOOLEAN ShAnimations = FALSE;                /* Apex99: never (Windows 2000 just showed them) */
+BOOLEAN ShAnimations = TRUE;                 /* ApexOS Touch: on, as Windows 8 had them */
 BOOLEAN ShShowHiddenFiles, ShShowSuperHidden, ShFullPathTitle;   /* Apex99: Folder Options (explorer.c) */
 BOOLEAN ShAccelerate3d;                      /* the desktop on the host's GPU (experimental) */
 LONG ShPointerSpeed = 10;                     /* Mouse settings: 1-20 */
@@ -1703,6 +1703,7 @@ static HIT HitTest(LONG x, LONG y)
     if (PopupOpen && PtInRect(&PopupRect, x, y)) { h.Part = HP_POPUP; h.Element = PopupItemAt(x, y); return h; }
     if (PvItem >= 0 && PtInRect(&PvRect, x, y)) { h.Part = HP_PREVIEW; h.Element = PvHitTest(x, y); return h; }
     if (SlWin && PtInRect(&SlRect, x, y)) { h.Part = HP_SNAPLAYOUT; h.Element = SlHitTest(x, y); return h; }
+    if (ShCharmsActive()) { int e = ShCharmsHitTest(x, y); if (e >= 0) { h.Part = HP_CHARMS; h.Element = e; return h; } }   /* ApexOS Touch: the charms, over everything */
     if (ShAcOpen()) { int e = ShAcHitTest(x, y); if (e >= 0) { h.Part = HP_ACTION; h.Element = e; return h; } }
     if (FullWin && IsVisible(FullWin)) {
         h.Win = FullWin;
@@ -2874,9 +2875,10 @@ static VOID RenderRegion(RECT r)
     GdiSetClip(s, &r);
     if (LogonActive) { LogonPaint(s, W, H); GdiSetClip(s, NULL); return; }
     if (UacBack) { GdiCopySurface(s, UacBack, r); UacPaint(s, W, H); GdiSetClip(s, NULL); return; }
-    if (FullWin && IsVisible(FullWin)) { FullWin->Paint(FullWin, s, full); GdiSetClip(s, NULL); return; }
+    if (FullWin && IsVisible(FullWin)) { FullWin->Paint(FullWin, s, full); ShCharmsPaint(s); GdiSetClip(s, NULL); return; }
     if (MenuOpen && !ShSetupMode && SmScreen() == SMSCREEN_OPAQUE) {    /* the Start screen hides everything else */
         DrawStartMenu(s);
+        ShCharmsPaint(s);                       /* ApexOS Touch: the charms, over the Start screen */
         DrawPopup(s);
         ShSwitcherPaint(s);
         ShOsdPaint(s);
@@ -2924,6 +2926,7 @@ static VOID RenderRegion(RECT r)
         if (BatFlyOpen && IntersectRect(&x, &s->Clip, (f = InflateRectR(BatFlyRect(), 8), &f))) PwFlyPaint(s, BatFlyRect());
         ShAcPaint(s);
         DrawBalloon(s);
+        ShCharmsPaint(s);
     }
     DrawPopup(s);
     DrawFileDrag(s);
@@ -3087,7 +3090,8 @@ static VOID ToggleMenu(BOOLEAN Open)
     ShInvalidate(Open ? MenuAnimArea() : InflateRectR(MenuRect(), 12));
     ShInvalidate(OrbRect());
 }
-VOID ShShowStartScreen(VOID) { ToggleMenu(TRUE); }   /* an upgrade's last step lands here (upfinish.c) */
+VOID ShShowStartScreen(VOID) { ToggleMenu(TRUE); }
+BOOLEAN ShStartIsOpen(VOID) { return MenuOpen; }   /* an upgrade's last step lands here (upfinish.c) */
 
 /* the desktop fades into the shutdown screen of the chosen era (Milestone 27), whose spinner
    then turns for Ms milliseconds */
@@ -4229,6 +4233,7 @@ static VOID ActivateHit(HIT h, BOOLEAN Dbl, LONG x, LONG y)
     case HP_BATFLY: PwFlyClick(BatFlyRect(), h.Element, x); ShInvalidate(BatFlyRect()); break;
     case HP_CLOCK: ShAcShow(2); break;
     case HP_ACTION: ShAcClick(h.Element, x); break;
+    case HP_CHARMS: ShCharmsClick(h.Element, x, y); break;
     case HP_GADGET: ShGadgetClick(h.Element); break;
     case HP_PREVIEW: PreviewClick(h.Element); break;
     case HP_SNAPLAYOUT: SnapLayoutClick(h.Element); break;
@@ -4393,7 +4398,11 @@ static VOID HandleKey(PKEYBOARD_INPUT_DATA k)
         if (code == 0x26) ShPowerCommand(SM_CMD_LOCK);
         else if (code == 0x20) ShowDesktop();
         else if (code == 0x1E) ShAcShow(0);                  /* Win+A (Milestone 27) */
-        else if (code == 0x17 && ShStyle == STYLE_METRO) { ToggleMenu(FALSE); ShOpenWindow(&PcSettingsWindow); }   /* Win+I: ApexOS Touch's PC settings */
+        else if (code == 0x17 && ShStyle == STYLE_METRO) ShCharmsShow(1);            /* Win+I: ApexOS Touch, the Settings charm */
+        else if (code == 0x2E && ShStyle == STYLE_METRO) ShCharmsShow(0);            /* Win+C: the charms */
+        else if (code == 0x25 && ShStyle == STYLE_METRO) ShCharmsShow(2);            /* Win+K: Devices */
+        else if (code == 0x23 && ShStyle == STYLE_METRO) ShCharmsShow(3);            /* Win+H: Share */
+        else if (code == 0x10 && ShStyle == STYLE_METRO) ShCharmsShow(4);            /* Win+Q: Search */
         else if (code == 0x31) ShAcShow(1);                  /* Win+N */
         else if (code == 0x12) ShLaunchProgram(ShFindProgram("explorer.exe"));
         else if (code == 0x13) { ToggleMenu(FALSE); ShShowRunDialog(); }
@@ -4401,6 +4410,7 @@ static VOID HandleKey(PKEYBOARD_INPUT_DATA k)
         else if (code == 0x1F) { ToggleMenu(FALSE); ShShowSearch(); }               /* Win+S: Apex Search */
         return;
     }
+    if (ShCharmsKey(code, e0)) return;                   /* ApexOS Touch: the charms have the keyboard while they're out */
     if (PopupOpen) {
         BOOLEAN inSub = SubOpen && SubHot >= 0;
         if (code == 0x01 && !e0) { if (SubOpen) CloseSub(); else ClosePopup(); }
@@ -4478,6 +4488,7 @@ static VOID UpdateHot(VOID)
     else if (DragMode == DRAG_NONE && h.Part == HP_WIN_EDGE) want = CursorForEdges(h.Element);
     SetCursorKind(want);
     ShAcHover(h.Part == HP_ACTION ? h.Element : 0);
+    ShCharmsHover(h.Part == HP_CHARMS ? h.Element : 0);
     ShGadgetHover(h.Part == HP_GADGET ? h.Element : -1);
     if (SameHit(h, Hot)) return;
     InvalidateHit(Hot);
@@ -4918,6 +4929,7 @@ static VOID HandleMouse(PMOUSE_INPUT_DATA m)
     if (UacBack) { UacMouse(ShMouseX, ShMouseY, (m->ButtonFlags & MOUSE_LEFT_BUTTON_DOWN) != 0); return; }
     if (LogonActive) { LogonMouse(ShMouseX, ShMouseY, (m->ButtonFlags & MOUSE_LEFT_BUTTON_DOWN) != 0); return; }
     if (ShSwitcherActive() && (m->ButtonFlags & MOUSE_LEFT_BUTTON_DOWN)) { ShSwitcherClick(ShMouseX, ShMouseY); return; }
+    if (DragMode == DRAG_NONE && !PopupOpen) ShCharmsMouse(ShMouseX, ShMouseY);      /* ApexOS Touch: the corners bring the charms */
     BOOLEAN free = !UacBack && !LogonActive && DragMode == DRAG_NONE && !MenuOpen && !PopupOpen && !VolOpen;
     if (W32ShellMouse(m, ShMouseX, ShMouseY, free) || WowShellMouse(m, ShMouseX, ShMouseY, free) || HwShellMouse(m, ShMouseX, ShMouseY, free)) return;
     if (gfree && ShGameMouse(m, ShMouseX, ShMouseY, rdx, rdy, gtop, TRUE)) return;
@@ -4941,7 +4953,8 @@ static VOID HandleMouse(PMOUSE_INPUT_DATA m)
         Pressed = h;
         InvalidateHit(h);
         if (PopupOpen && h.Part != HP_POPUP && h.Part != HP_SUBPOPUP) ClosePopup();
-        if (MenuOpen && h.Part != HP_ORB && h.Part != HP_MENU && h.Part != HP_MENU_ITEM && h.Part != HP_POPUP && h.Part != HP_SUBPOPUP)
+        if (ShCharmsActive() && h.Part != HP_CHARMS) ShCharmsClose();
+        if (MenuOpen && h.Part != HP_ORB && h.Part != HP_MENU && h.Part != HP_MENU_ITEM && h.Part != HP_POPUP && h.Part != HP_SUBPOPUP && h.Part != HP_CHARMS)
             ToggleMenu(FALSE);                          /* its own right-click menu (Resize) leaves it open */
         if (VolOpen && h.Part != HP_VOLUME && h.Part != HP_SPEAKER) ToggleVolume(FALSE);
         if (NetFlyOpen && h.Part != HP_NETFLY && h.Part != HP_NETTRAY) ToggleNetFly(FALSE);
@@ -6006,6 +6019,7 @@ VOID DesktopThread(PVOID Context)
             else if (wasAnimating) ShInvalidate(InflateRectR(MenuRect(), 12));    /* once more at the end: the menu itself */
             wasAnimating = animating;
             if (MenuOpen && SmTick(MenuRect())) ShWantFrames();                    /* the Start screen's own animations */
+            if (ShCharmsTick()) ShWantFrames();                                     /* ApexOS Touch: the charms sliding */
         }
         if (LogonActive && LogonNeedsFrame()) {         /* the lock screen lifting, its clock, a refusal timing out */
             ShInvalidate(MakeRect(0, 0, W, H));

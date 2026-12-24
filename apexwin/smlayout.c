@@ -1486,7 +1486,8 @@ static ULONG W8Accent(VOID) { return ShColors.Accent | 0xFF000000; }
 static ULONG W8Back(VOID)
 {
     if (ShAppearance.StartCustom) return ShAppearance.StartColor | 0xFF000000;
-    return ShDark ? Mix(W8Accent(), RGB(12, 10, 16), 200) : Mix(W8Accent(), RGB(255, 255, 255), 214);
+    /* ApexOS Touch: a deep, full colour, as Windows 8's Start screen had (a darker one with dark apps) */
+    return ShDark ? Mix(W8Accent(), RGB(10, 8, 18), 170) : Mix(W8Accent(), RGB(14, 10, 30), 110);
 }
 ULONG SmWin8Background(VOID) { return W8Back(); }       /* ApexOS Touch: PC settings' left side matches it */
 static BOOLEAN W8DarkBack(VOID)                         /* white writing on it */
@@ -1658,8 +1659,10 @@ static LONG W8Cell(int n) { return n * (W8U + W8Gap) - W8Gap; }     /* n units a
 
 /* packs each group's tiles into columns, the way Windows 8.1 did: each in the first place it fits,
    wide and large ones (and medium) on even rows and columns */
+static RECT W8LastM;
 static VOID W8Layout(RECT m)
 {
+    W8LastM = m;
     W8Metrics(m);
     W8EnsureTiles();
     W8NumGroups = 0;
@@ -1913,11 +1916,47 @@ static VOID W8Circle(PSURFACE s, LONG cx, LONG cy, LONG r, ULONG c)
     }
 }
 
+static LONG ISqrt(LONG v) { if (v <= 0) return 0; LONG r = 0, b = 1L << 30; while (b > v) b >>= 2; while (b) { if (v >= r + b) { v -= r + b; r = (r >> 1) + b; } else r >>= 1; b >>= 2; } return r; }
+static VOID W8Disc(PSURFACE s, LONG cx, LONG cy, LONG r, ULONG c)
+{
+    for (LONG dy = -r; dy <= r; dy++) { LONG hw = ISqrt(r * r - dy * dy); GdiFillRect(s, MakeRect(cx - hw, cy + dy, 2 * hw + 1, 1), c); }
+}
+/* Ribbons: broad bands sweeping up from the bottom left, each a lighter or darker veil of the colour */
+static VOID W8Ribbons(PSURFACE s, RECT m, ULONG a, LONG par)
+{
+    LONG w = m.right - m.left, h = m.bottom - m.top;
+    static const struct { SHORT Base, Rise, Amp, Thick, Wave, Phase; UCHAR Light, Alpha; } rb[5] = {
+        { 1020, 700, 60, 150, 3, 0, 1, 34 }, { 1080, 620, 90, 110, 2, 300, 1, 24 }, { 940, 760, 40, 60, 4, 120, 1, 46 },
+        { 1150, 520, 70, 220, 2, 700, 0, 40 }, { 990, 820, 30, 26, 5, 500, 1, 70 },
+    };
+    for (int k = 0; k < 5; k++) {
+        ULONG c = rb[k].Light ? ARGB(rb[k].Alpha * a / 255, 255, 255, 255) : ARGB(rb[k].Alpha * a / 255, 0, 0, 0);
+        for (LONG x = 0; x < w; x++) {
+            LONG gx = x + par;                                  /* the pattern's own x (it drifts with the tiles) */
+            LONG f = gx * 1000 / MAX(w, 1);
+            LONG yc = h * (rb[k].Base - rb[k].Rise * f / 1000) / 1000 + rb[k].Amp * GdiSin((LONG)(f * rb[k].Wave * 1024 / 1000 + rb[k].Phase)) / 4096 * h / 768;
+            LONG th = rb[k].Thick * h / 768 * (3072 + GdiSin((LONG)(f * 700 / 1000 + rb[k].Phase))) / 4096;
+            GdiFillRect(s, MakeRect(m.left + x, m.top + yc - th / 2, 1, MAX(th, 1)), c);
+        }
+    }
+}
+/* Petals: a burst of rings, light and dark in turn, out of the bottom right corner (and a small one, top left) */
+static VOID W8Petals(PSURFACE s, RECT m, ULONG a, LONG par)
+{
+    LONG w = m.right - m.left, h = m.bottom - m.top, step = MAX(8, h / 14);
+    LONG cx = m.left + w * 9 / 10 - par, cy = m.top + h * 11 / 10;
+    for (LONG k = 11; k >= 1; k--) W8Disc(s, cx, cy, k * step, k & 1 ? ARGB(22 * a / 255, 255, 255, 255) : ARGB(26 * a / 255, 0, 0, 0));
+    cx = m.left + w / 7 - par / 2; cy = m.top - h / 12;
+    for (LONG k = 4; k >= 1; k--) W8Disc(s, cx, cy, k * step * 2 / 3, k & 1 ? ARGB(20 * a / 255, 255, 255, 255) : ARGB(22 * a / 255, 0, 0, 0));
+}
+
 static VOID W8PaintPattern(PSURFACE s, RECT m, ULONG a, LONG par)
 {
     ULONG line = W8DarkBack() ? A(Mix(W8Accent(), RGB(255, 255, 255), 90), a * 40 / 255) : A(W8Accent(), a * 46 / 255);
     LONG w = m.right - m.left, h = m.bottom - m.top;
     switch (ShAppearance.StartPattern) {
+    case SP_RIBBONS: W8Ribbons(s, m, a, par); break;
+    case SP_PETALS: W8Petals(s, m, a, par); break;
     case SP_CIRCLES: {
         LONG cx = m.left + w * 4 / 5 - par, cy = m.top + h + h / 10, step = MAX(4, w / 40);
         for (LONG r = step * 4; r < w * 3 / 4; r += step) W8Circle(s, cx, cy, r, line);
@@ -1952,11 +1991,32 @@ static VOID W8PaintPattern(PSURFACE s, RECT m, ULONG a, LONG par)
     }
 }
 
+/* the background, baked once (the filled patterns cost too much to draw every frame) a little wider than
+   the screen, so the pattern can drift with the tiles */
+static PSURFACE W8BackCache;
+static ULONG W8CacheColor, W8CachePattern;
+static LONG W8CacheW, W8CacheH;
+#define W8_DRIFT 400
 static VOID W8PaintBack(PSURFACE s, RECT m, LONG Alpha)
 {
     ULONG a = (ULONG)CLAMP(Alpha, 0, 255);
-    GdiFillRect(s, m, A(W8Back(), a));
-    W8PaintPattern(s, m, a, W8Scroll() / 6);
+    LONG w = m.right - m.left, h = m.bottom - m.top;
+    if (a < 255) {                                              /* fading in (a moment): plain */
+        GdiFillRect(s, m, A(W8Back(), a));
+        return;
+    }
+    if (!W8BackCache || W8CacheColor != W8Back() || W8CachePattern != ShAppearance.StartPattern || W8CacheW != w || W8CacheH != h) {
+        if (W8BackCache && (W8CacheW != w || W8CacheH != h)) { GdiFreeSurface(W8BackCache); W8BackCache = NULL; }
+        if (!W8BackCache) W8BackCache = GdiCreateSurface(w + W8_DRIFT, h);
+        if (!W8BackCache) { GdiFillRect(s, m, W8Back()); W8PaintPattern(s, m, 255, W8Scroll() / 6); return; }
+        W8CacheColor = W8Back(); W8CachePattern = ShAppearance.StartPattern; W8CacheW = w; W8CacheH = h;
+        RECT all = MakeRect(0, 0, w + W8_DRIFT, h);
+        GdiSetClip(W8BackCache, NULL);
+        GdiFillRect(W8BackCache, all, W8Back() | 0xFF000000);
+        W8PaintPattern(W8BackCache, all, 255, 0);             /* over the whole strip */
+    }
+    LONG par = CLAMP(W8Scroll() / 6, 0, W8_DRIFT);
+    GdiBlit(s, m.left - par, m.top, W8BackCache);
 }
 
 /* a little Start screen, for Window Color's preview: the background, its pattern, a few tiles, and
@@ -2200,6 +2260,7 @@ static VOID W8PaintApps(PSURFACE s, RECT m, int Hot, int Pressed)
     }
 }
 
+static VOID W8PaintLaunch(PSURFACE s, RECT m);
 static VOID W8Paint(PSURFACE s, RECT m, int Hot, int Pressed)
 {
     W8Layout(m);
@@ -2218,13 +2279,64 @@ static VOID W8Paint(PSURFACE s, RECT m, int Hot, int Pressed)
         for (LONG k = 6; k >= 1; k--) GdiFillRect(s, (RECT){ r.left - k + 4, r.top - k + 6, r.right + k + 4, r.bottom + k + 6 }, ARGB(10, 0, 0, 0));
         W8DrawTile(s, r, W8DragTile, FALSE, FALSE, FALSE, 225);
     }
+    W8PaintLaunch(s, m);
 }
 
 /* ---------------------------------------------------------------- doing */
+/* launching, as Windows 8 did: the tile grows to fill the screen in its colour (the Desktop tile,
+   into the desktop itself), then the program opens */
+static int W8LaunchProg = -2, W8LaunchTile = -1;
+static ULONGLONG W8LaunchAt;
+static RECT W8LaunchFrom;
+#define W8_LAUNCH_MS 340
 static VOID W8Launch(int Prog)
 {
-    if (Prog == W8_DESKTOP) { ShCloseStartMenu(); return; }
-    LaunchIndex(Prog);
+    int i = W8FindTile(Prog);
+    if (!ShAnimations || i < 0 || W8LaunchProg != -2) {
+        if (Prog == W8_DESKTOP) { ShCloseStartMenu(); return; }
+        LaunchIndex(Prog);
+        return;
+    }
+    W8LaunchProg = Prog;
+    W8LaunchTile = i;
+    W8LaunchAt = KeQueryTickCount();
+    W8LaunchFrom = W8TileShown(W8LastM, i);
+    ShInvalidateStartMenu();
+}
+static BOOLEAN W8Launching(VOID) { return W8LaunchProg != -2; }
+static VOID W8LaunchFinish(VOID)
+{
+    int p = W8LaunchProg;
+    W8LaunchProg = -2;
+    W8LaunchTile = -1;
+    if (p == W8_DESKTOP) ShCloseStartMenu(); else LaunchIndex(p);
+}
+static VOID W8PaintLaunch(PSURFACE s, RECT m)
+{
+    if (!W8Launching()) return;
+    LONG t = (LONG)MIN(KeQueryTickCount() - W8LaunchAt, (ULONGLONG)W8_LAUNCH_MS) * 256 / W8_LAUNCH_MS;
+    LONG e = EaseInOut(t);
+    RECT f = W8LaunchFrom, r;
+    r.left = f.left + (m.left - f.left) * e / 256;
+    r.top = f.top + (m.top - f.top) * e / 256;
+    r.right = f.right + (m.right - f.right) * e / 256;
+    r.bottom = f.bottom + (m.bottom - f.bottom) * e / 256;
+    if (W8LaunchProg == W8_DESKTOP && Apxw.Wallpaper) {
+        GdiStretchSurface(s, r, Apxw.Wallpaper, MakeRect(0, 0, Apxw.Wallpaper->Width, Apxw.Wallpaper->Height), 0);
+        return;
+    }
+    GdiFillRect(s, r, W8TileColor(W8LaunchProg) | 0xFF000000);
+    if (W8LaunchProg >= 0) {
+        LONG is = 48 + 48 * e / 256;
+        GdiDrawImageScaled(s, *ShPrograms[W8LaunchProg].Icon, MakeRect((r.left + r.right) / 2 - is / 2, (r.top + r.bottom) / 2 - is / 2, is, is), 255);
+    }
+}
+
+/* ApexOS Touch: the Search charm - the Start screen, at its search */
+VOID SmWin8OpenSearch(VOID)
+{
+    ShShowStartScreen();
+    W8ShowApps(TRUE);
 }
 
 static BOOLEAN W8Click(RECT m, int Id)
@@ -2646,6 +2758,10 @@ static BOOLEAN W8Tick(RECT m)
         if (!step) step = dlt;
         *shown[k] += step;
         if (ABS(targets[k] - *shown[k]) < 8) *shown[k] = targets[k];
+        moving = TRUE;
+    }
+    if (W8Launching()) {
+        if (KeQueryTickCount() - W8LaunchAt >= W8_LAUNCH_MS + 40) { W8LaunchFinish(); return FALSE; }
         moving = TRUE;
     }
     if (W8Entering() || W8AppsMoving() || W8Dragging || W8FadeIn() < 256) moving = TRUE;

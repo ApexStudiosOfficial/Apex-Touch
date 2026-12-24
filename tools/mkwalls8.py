@@ -5,8 +5,8 @@ ApexOS Touch sits between ApexOS 2011 and Apex Touch: the same desktop, with a M
 default picture is a bright blue sky of light; the other five are Metro - flat shapes, crisp edges,
 solid colours, no gloss.
 
-  LIGHT     the ApexOS Touch theme: saturated blue, thin threads of light curving across it, a glow
-            low on the right and a little paper bird resting in it
+  LIGHT     the ApexOS Touch theme, in the manner of Windows 8's desktop: a warm amber field and a
+            great flat flower of translucent petals opening out of the lower left, crisp and bright
   FLATPEAK  Landscapes: flat, faceted mountains in layers against a banded dawn
   FLATLEAF  Nature: big flat leaves, each in two tones, on spring green
   FLATCITY  Architecture: a skyline of flat towers and lit squares against a magenta dusk
@@ -110,6 +110,51 @@ def current():
     poly(c, [(bx + 40 * k, by - 40 * k), (bx, by + 6 * k), (bx + 6 * k, by + 20 * k)], '#e7ff9e', 0.95)
     poly(c, [(bx - 8 * k, by + 22 * k), (bx + 6 * k, by + 20 * k), (bx + 34 * k, by + 34 * k)], '#8fe23a', 0.95)
     poly(c, [(bx + 34 * k, by + 34 * k), (bx + 52 * k, by + 26 * k), (bx + 40 * k, by + 40 * k)], '#ffffff', 0.9)
+    return to_image(s)
+
+# ------------------------------------------------------------------ the default: a flat flower (Windows 8's manner)
+def bloom():
+    s, c = surface()
+    vgrad(c, [(0, '#f7a21b'), (0.5, '#f58220'), (1, '#e0571c')], 0, 0, W, H)
+    radial(c, W * 0.30, H * 0.78, W * 0.75, '#ffd34d', 0.55)
+    radial(c, W * 0.95, H * 0.05, W * 0.50, '#c43c12', 0.45)
+    cx, cy = W * 0.30, H * 0.80
+    # three rings of petals, the outer ones long and pale, the inner short and deep, each a crisp
+    # translucent ellipse rotated about the flower's heart so their overlaps build the colour
+    rings = [(18, 760, 150, '#fff1b8', 0.18, 0.0), (14, 520, 120, '#ffe066', 0.24, 0.11),
+             (12, 330, 92, '#ff9d2e', 0.30, 0.05), (10, 180, 60, '#ffffff', 0.32, 0.2)]
+    for n, length, width, col, a, off in rings:
+        for k in range(n):
+            ang = 2 * math.pi * (k / n + off)
+            c.save()
+            c.translate(cx, cy)
+            c.rotate(ang)
+            c.translate(length * 0.55, 0)
+            c.scale(length * 0.55, width / 2)
+            c.arc(0, 0, 1, 0, 2 * math.pi)
+            c.restore()
+            c.set_source_rgba(*rgb(col), a)
+            c.fill()
+    radial(c, cx, cy, 120, '#ffffff', 0.75)
+    radial(c, cx, cy, 40, '#fff6d0', 1.0)
+    # long fine rays fanning out to the right, light on the warm field
+    c.set_line_cap(cairo.LINE_CAP_ROUND)
+    for k in range(9):
+        ang = -0.95 + k * 0.11
+        x1, y1 = cx + math.cos(ang) * W * 1.2, cy + math.sin(ang) * W * 1.2
+        c.move_to(cx, cy)
+        c.line_to(x1, y1)
+        c.set_line_width(2 + (k % 3))
+        c.set_source_rgba(1, 1, 1, 0.10 + 0.04 * (k % 2))
+        c.stroke()
+    # a scatter of flat dots, as seeds blown up and away
+    rng = np.random.default_rng(81)
+    for _ in range(26):
+        x, y = rng.uniform(0.45, 0.98) * W, rng.uniform(0.05, 0.6) * H
+        r = rng.uniform(4, 16)
+        c.arc(x, y, r, 0, 2 * math.pi)
+        c.set_source_rgba(1, 1, 1, rng.uniform(0.12, 0.35))
+        c.fill()
     return to_image(s)
 
 
@@ -287,12 +332,12 @@ def lock():
     return to_image(s)
 
 
-ALL = {'LIGHT': current, 'FLATPEAK': flatpeak, 'FLATLEAF': flatleaf, 'FLATCITY': flatcity, 'FLATDUNE': flatdune,
+ALL = {'LIGHT': bloom, 'THREADS': current, 'FLATPEAK': flatpeak, 'FLATLEAF': flatleaf, 'FLATCITY': flatcity, 'FLATDUNE': flatdune,
        'FLATPLAY': flatplay, 'LOCK': lock}
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'assets/wallpapers'
-    names = sys.argv[2:] or [n for n in ALL if n != 'LOCK']
+    names = sys.argv[2:] or [n for n in ALL if n not in ('LOCK', 'THREADS')]
     os.makedirs(out, exist_ok=True)
     for n in names:
         ALL[n]().save(os.path.join(out, n + '.jpg'), 'JPEG', quality=90)
