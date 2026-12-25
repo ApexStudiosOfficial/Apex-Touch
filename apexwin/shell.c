@@ -409,7 +409,8 @@ static VOID ShLoadIcons(VOID)
                            &ShIcons.Classroom, &ShIcons.Classroom16,
                            &ShIcons.Keyboard, &ShIcons.Keyboard16, &ShIcons.Fonts, &ShIcons.Fonts16, &ShIcons.Printer, &ShIcons.Printer16,
                            &ShIcons.GameCtl, &ShIcons.GameCtl16, &ShIcons.Hardware, &ShIcons.Hardware16, &ShIcons.Mail, &ShIcons.Mail16,
-                           &ShIcons.Themes, &ShIcons.Themes16, &ShIcons.System, &ShIcons.System16, &ShIcons.FolderOpt, &ShIcons.FolderOpt16 };
+                           &ShIcons.Themes, &ShIcons.Themes16, &ShIcons.System, &ShIcons.System16, &ShIcons.FolderOpt, &ShIcons.FolderOpt16,
+                           &ShIcons.Store, &ShIcons.Store16 };
     static const PCWSTR names[] = { L"FOLDER", L"FOLDER16", L"DOC", L"DOC16", L"TXT", L"TXT16", L"HDD", L"HDD16",
                                     L"CD", L"CD16", L"PC", L"PC16", L"NOTE", L"NOTE16",
                                     L"CMD", L"CMD16", L"MINE", L"MINE16",
@@ -424,7 +425,8 @@ static VOID ShLoadIcons(VOID)
                                     L"SERVER", L"SERV16", L"SYSADMIN", L"SYSA16", L"CONNECT", L"CONN16", L"MEDIACTR", L"MCTR16", L"MOUSE", L"MOUSE16", L"ZIP", L"ZIP16", L"VPC", L"VPC16", L"DATETIME", L"DATE16", L"EASE", L"EASE16",
                                     L"POS", L"POS16", L"RDP", L"RDP16", L"INVENT", L"INVEN16", L"POLICY", L"POLIC16", L"CLASS", L"CLASS16",
                                     L"KEYBD", L"KEYB16", L"FONTS", L"FONTS16", L"PRINTER", L"PRNT16", L"GAMECTL", L"GAME16", L"HARDWR", L"HARD16",
-                                    L"MAIL", L"MAIL16", L"THEMES", L"THEM16", L"SYSTEM", L"SYST16", L"FOLDOPT", L"FOPT16" };
+                                    L"MAIL", L"MAIL16", L"THEMES", L"THEM16", L"SYSTEM", L"SYST16", L"FOLDOPT", L"FOPT16",
+                                    L"STORE", L"STOR16" };
     ULONG loaded = 0;
     PAPXIMAGE orb48 = ImgScale(Apxw.Orb, 48, 48), orb16 = ImgScale(Apxw.Orb, 16, 16);
     for (ULONG i = 0; i < ARRAYSIZE(names); i++) {
@@ -5755,6 +5757,7 @@ VOID DesktopThread(PVOID Context)
     ThemeCreatorInitialize();
     ApxVerInitialize();
     PcSettingsInitialize();
+    StoreInitialize();
     AppearanceInitialize();
     ScreenSaverInitialize();
     NotepadInitialize();

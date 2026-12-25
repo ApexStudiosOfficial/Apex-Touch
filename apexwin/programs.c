@@ -46,6 +46,7 @@ static const SH_PROGRAM BuiltIn[] = {
     { "CD Writing Wizard", "cdburn.exe", "Write the files waiting for the CD", &ShIcons.Cd, &CdWizWindow, NULL, PC_ACCESSORIES, FALSE },
     { "Getting Started", "welcomecenter", "Learn about ApexOS Touch and set up your computer", &ShIcons.Pc, &WelcomeWindow, NULL, PC_ACCESSORIES, FALSE },
     { "Apex Photo Gallery", "photogallery.exe", "View, rate, tag and show your pictures", &ShIcons.Photos, &PhotoGalleryWindow, NULL, PC_MAIN, FALSE },
+    { "Apex Store", "store.exe", "Apps and games from the Apex discs, and the ones built in", &ShIcons.Store, &StoreWindow, NULL, PC_MAIN, FALSE },
     { "Apex Calendar", "wincal.exe", "Your appointments by day and by month", &ShIcons.Clock, &CalendarWindow, NULL, PC_MAIN, FALSE },
     { "Contacts", "wab.exe", "The people you know: their e-mail, phone and address", &ShIcons.Users, &ContactsWindow, NULL, PC_ACCESSORIES, FALSE },
     { "Snipping Tool", "snippingtool.exe", "Snip any part of the screen, mark it and save it", &ShIcons.Paint, &SnippingWindow, NULL, PC_ACCESSORIES, FALSE },
@@ -226,7 +227,7 @@ const SH_PROGRAM *ShFindProgram(PCSTR Name)
         { "themes", "personalize" }, { "control panel", "control.exe" }, { "setup", "setup.exe" },
         { "netplwiz", "nusrmgr.cpl" }, { "recycle bin", "garbage" }, { "paint", "mspaint.exe" }, { "solitaire", "sol.exe" }, { "music", "wmplayer.exe" }, { "pinball", "pinball.exe" }, { "pictures", "photos.exe" }, { "photo viewer", "photos.exe" }, { "mplayer", "wmplayer.exe" }, { "klondike", "sol.exe" }, { "pbrush", "mspaint.exe" }, { "trash", "garbage" }, { "users", "nusrmgr.cpl" }, { "user accounts", "nusrmgr.cpl" },
         { "mail", "apexmail.exe" }, { "email", "apexmail.exe" }, { "browser", "iexplore.exe" }, { "thundershock", "iexplore.exe" }, { "apex thundershock", "iexplore.exe" }, { "apex browser", "iexplore.exe" }, { "internet explorer", "iexplore.exe" }, { "internet", "iexplore.exe" }, { "web", "iexplore.exe" },
-        { "edge", "iexplore.exe" }, { "msedge", "iexplore.exe" }, { "network", "ncpa.cpl" }, { "uninstall", "appwiz.cpl" }, { "add or remove programs", "appwiz.cpl" }, { "network connections", "ncpa.cpl" },
+        { "edge", "iexplore.exe" }, { "msedge", "iexplore.exe" }, { "network", "ncpa.cpl" }, { "uninstall", "appwiz.cpl" }, { "add or remove programs", "appwiz.cpl" }, { "network connections", "ncpa.cpl" }, { "store", "store.exe" }, { "apex store", "store.exe" }, { "ms-windows-store:", "store.exe" },
     };
     for (ULONG i = 0; i < ShProgramCount; i++) if (ShProgramAvailable(&ShPrograms[i]) && NameMatches(&ShPrograms[i], Name)) return &ShPrograms[i];
     for (ULONG a = 0; a < ARRAYSIZE(aliases); a++)

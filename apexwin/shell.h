@@ -553,7 +553,9 @@ int     ShActionCenterIssues(VOID);        /* xpextras.c: the important things A
 VOID  VistaCpInitialize(VOID);
 extern SHWINDOW PhotoGalleryWindow;          /* photogal.c */
 VOID  PhotoGalleryInitialize(VOID);
-extern SHWINDOW ContactsWindow, CalendarWindow;   /* contacts.c */
+extern SHWINDOW ContactsWindow, CalendarWindow;
+extern SHWINDOW StoreWindow;                   /* store.c: the Apex Store */
+VOID    StoreInitialize(VOID);   /* contacts.c */
 VOID  ContactsInitialize(VOID);
 ULONG ShContactsList(PCHAR Out, ULONG Size);
 VOID  MailComposeTo(PCSTR Address);              /* mail99.c */
@@ -1119,6 +1121,7 @@ typedef struct _SH_ICONS {
     PAPXIMAGE Classroom, Classroom16;            /* Milestone 39: Educator's Classroom */
     PAPXIMAGE Keyboard, Keyboard16, Fonts, Fonts16, Printer, Printer16, GameCtl, GameCtl16, Hardware, Hardware16;   /* Apex99 */
     PAPXIMAGE Mail, Mail16, Themes, Themes16, System, System16, FolderOpt, FolderOpt16;
+    PAPXIMAGE Store, Store16;                    /* the Apex Store */
 } SH_ICONS;
 extern SH_ICONS ShIcons;
 /* icon sets (Milestone 29): the icons in each era's style, in ICONS\<set> beside each icon */

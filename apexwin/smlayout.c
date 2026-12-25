@@ -1506,6 +1506,7 @@ static ULONG W8TileColor(int Prog)
                                  RGB(214, 76, 36), RGB(0, 112, 192), RGB(140, 92, 40), RGB(0, 120, 100), RGB(180, 50, 150),
                                  RGB(50, 110, 60), RGB(200, 112, 0) };
     if (Prog < 0 || (ULONG)Prog >= ShProgramCount || ShAppearance.StartTilesAccent) return W8Accent();
+    if (!_stricmp(ShPrograms[Prog].Exe, "store.exe")) return RGB(0, 138, 0);     /* the Store's tile: green, as Windows 8's was */
     ULONG h = 5381;
     for (PCSTR q = ShPrograms[Prog].Exe; *q; q++) h = h * 33 + (UCHAR)(*q | 0x20);
     return pal[h % ARRAYSIZE(pal)];
@@ -1571,6 +1572,7 @@ static VOID W8EnsureTiles(VOID)
             { "timedate.cpl", TS_WIDE, 0 }, { "mspaint.exe", TS_MEDIUM, 0 }, { "notepad.exe", TS_SMALL, 0 },
             { "cmd.exe", TS_SMALL, 0 }, { "control.exe", TS_SMALL, 0 }, { "taskmgr.exe", TS_SMALL, 0 },
             { "pcsettings.exe", TS_MEDIUM, 0 },                 /* ApexOS Touch: PC settings */
+            { "store.exe", TS_MEDIUM, 0 },                      /* and the Apex Store */
             { "photos.exe", TS_WIDE, 1 }, { "wmplayer.exe", TS_MEDIUM, 1 }, { "ehshell.exe", TS_MEDIUM, 1 },
             { "sol.exe", TS_MEDIUM, 1 }, { "winmine.exe", TS_SMALL, 1 }, { "pinball.exe", TS_SMALL, 1 },
             { "apexzip.exe", TS_SMALL, 1 }, { "msinfo32.exe", TS_SMALL, 1 },

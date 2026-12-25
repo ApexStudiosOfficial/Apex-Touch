@@ -1470,6 +1470,12 @@ def make_icons(root):
         both(big, 16, small)
     for name in ('MBERROR', 'MBWARN', 'MBINFO', 'MBQUEST'):
         both(name, 32, name)
+    # the Apex Store's icon (tools/storeicon.py)
+    import storeicon
+    _keep, ICON_SETS = ICON_SETS, False
+    _finish_icon(storeicon.store('touch'), 48, os.path.join(root, 'STORE.AIM'))
+    _finish_icon(storeicon.store('touch'), 16, os.path.join(root, 'STOR16.AIM'))
+    ICON_SETS = _keep
     iconsets.NATIVE = False
 
 
