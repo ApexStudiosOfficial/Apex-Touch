@@ -9,6 +9,10 @@
  * "Free", a big Install button (Open when it's on the PC), and Overview and Details. Pages come in from the right,
  * group after group, the way Windows 8's apps did. "Install" runs the product's Setup from its disc (Apex Office,
  * Games, Plus, Live) when the disc is in, or says which disc to put in; the apps that come with ApexOS Touch open.
+ *
+ * It runs full screen, as Windows 8's apps did: no frame, no taskbar. Point at the top edge and Windows 8.1's bar comes
+ * down with its minimize and close buttons; the Windows key puts it away to the Start screen (its tile brings it
+ * back); Esc on the front page, or Alt+F4, closes it.
  */
 #define STORE_GET "Install"
 #include "shell.h"
@@ -119,6 +123,7 @@ static LONG EaseOut256(ULONGLONG From, LONG Ms)
 static int Group = -1, Detail = -1, DetailTab;    /* Group: a group's page; -1 the panorama */
 static LONG ScrollX, ContentW;
 static ULONGLONG PageAt;
+static BOOLEAN Full;                                /* showing full screen */
 #define PAGE_MS 500
 
 #define GREEN RGB(0, 138, 0)
@@ -127,7 +132,7 @@ static ULONGLONG PageAt;
 #define T 150                                       /* a square tile */
 #define G 10                                        /* the gap between tiles */
 
-enum { ID_BACK = EL_FIRST, ID_GET, ID_DTAB = 10, ID_GROUP = 20, ID_TILE = 100 };
+enum { ID_BACK = EL_FIRST, ID_GET, ID_TOP, ID_TOPMIN, ID_TOPCLOSE, ID_DTAB = 10, ID_GROUP = 20, ID_TILE = 100 };
 static struct { RECT R; int Id; } Hits[96];
 static int HitN;
 static VOID Hit(RECT r, int id) { if (HitN < (int)ARRAYSIZE(Hits)) { Hits[HitN].R = r; Hits[HitN].Id = id; HitN++; } }
@@ -233,9 +238,8 @@ static VOID PaintDetail(PSHWINDOW w, PSURFACE s, RECT c)
     }
 }
 
-static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
+static VOID PaintPage(PSHWINDOW w, PSURFACE s, RECT c)
 {
-    HitN = 0;
     GdiFillRect(s, c, GREEN);
     if (Detail >= 0 || Group >= 0) BackButton(w, s, c);
     PCSTR title = Detail >= 0 ? Apps[Detail].Name : Group >= 0 ? GroupNames[Group] : "Store";
@@ -299,6 +303,37 @@ static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
     GdiSetClip(s, &keep);
 }
 
+/* Windows 8.1's title bar: it comes down while the pointer is at the top edge */
+static BOOLEAN TopShown(PSHWINDOW w) { return w->Hot == ID_TOP || w->Hot == ID_TOPMIN || w->Hot == ID_TOPCLOSE; }
+static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
+{
+    HitN = 0;
+    PaintPage(w, s, c);
+    if (!TopShown(w)) { Hit(MakeRect(c.left, c.top, c.right - c.left, 6), ID_TOP); return; }
+    RECT bar = MakeRect(c.left, c.top, c.right - c.left, 32);
+    GdiFillRect(s, bar, RGB(255, 255, 255));
+    GdiFillRect(s, MakeRect(bar.left, bar.bottom, bar.right - bar.left, 1), RGB(200, 200, 200));
+    if (ShIcons.Store16) GdiDrawImageScaled(s, ShIcons.Store16, MakeRect(bar.left + 8, bar.top + 8, 16, 16), 255);
+    FontDraw(s, Apxw.FontUi, bar.left + 32, bar.top + 21, "Apex Store", RGB(0, 0, 0));
+    Hit(bar, ID_TOP);
+    RECT mn = MakeRect(bar.right - 92, bar.top, 46, 32), cl = MakeRect(bar.right - 46, bar.top, 46, 32);
+    if (w->Hot == ID_TOPMIN) GdiFillRect(s, mn, RGB(220, 220, 220));
+    GdiFillRect(s, MakeRect(mn.left + 18, mn.top + 16, 10, 1), RGB(0, 0, 0));
+    if (w->Hot == ID_TOPCLOSE) GdiFillRect(s, cl, RGB(232, 17, 35));
+    ULONG xc = w->Hot == ID_TOPCLOSE ? RGB(255, 255, 255) : RGB(0, 0, 0);
+    for (LONG k = 0; k < 10; k++) { GdiFillRect(s, MakeRect(cl.left + 18 + k, cl.top + 11 + k, 1, 1), xc); GdiFillRect(s, MakeRect(cl.left + 27 - k, cl.top + 11 + k, 1, 1), xc); }
+    Hit(mn, ID_TOPMIN); Hit(cl, ID_TOPCLOSE);
+}
+
+static VOID Leave(PSHWINDOW w, BOOLEAN Close)
+{
+    Full = FALSE;
+    ShSetFullScreen(w, FALSE);
+    if (Close) ShCloseWindow(w); else ShMinimizeWindow(w);
+}
+/* the Windows key over the Store: it steps aside for the Start screen, as Windows 8's apps did */
+VOID StoreLeave(VOID) { if (StoreWindow.Open && Full) Leave(&StoreWindow, FALSE); }
+
 static int HitTest(PSHWINDOW w, LONG x, LONG y, RECT c)
 {
     UNREFERENCED_PARAMETER(w); UNREFERENCED_PARAMETER(c);
@@ -318,6 +353,8 @@ static int DetailFrom = -1;
 static VOID Click(PSHWINDOW w, int id, LONG x, LONG y, BOOLEAN Dbl)
 {
     UNREFERENCED_PARAMETER(x); UNREFERENCED_PARAMETER(y); UNREFERENCED_PARAMETER(Dbl);
+    if (id == ID_TOPCLOSE) { Leave(w, TRUE); return; }
+    if (id == ID_TOPMIN) { Leave(w, FALSE); return; }
     if (id == ID_BACK) { if (Detail >= 0) Go(Group, -1); else Go(-1, -1); }
     else if (id == ID_GET && Detail >= 0) Get(Detail);
     else if (id >= ID_DTAB && id < ID_DTAB + 2) DetailTab = id - ID_DTAB;
@@ -329,6 +366,8 @@ static VOID Click(PSHWINDOW w, int id, LONG x, LONG y, BOOLEAN Dbl)
 static VOID Key(PSHWINDOW w, PKEY_EVENT k)
 {
     if (k->Up) return;
+    if (k->Alt && k->Code == 0x3E) { Leave(w, TRUE); return; }                     /* Alt+F4 */
+    if (k->Code == 0x01 && !k->E0 && Detail < 0 && Group < 0) { Leave(w, TRUE); return; }   /* Esc on the front page */
     if (k->Code == 0x0E || (k->Code == 0x01 && !k->E0) || (k->Alt && k->Code == 0x4B)) { if (Detail >= 0) Go(Group, -1); else if (Group >= 0) Go(-1, -1); }
     else if (k->Code == 0x4D && k->E0) ScrollX += 160;
     else if (k->Code == 0x4B && k->E0) ScrollX -= 160;
@@ -347,20 +386,24 @@ static VOID Wheel(PSHWINDOW w, LONG Delta)
 
 static VOID Tick(PSHWINDOW w)
 {
-    if (!w->Open || w->Minimized || !ShAnimations) return;
+    if (!w->Open || w->Minimized) return;
+    if (!Full) { Full = TRUE; ShSetFullScreen(w, TRUE); PageAt = ShTicks(); }     /* back from the taskbar or the Start screen: full screen again */
+    if (!ShAnimations) return;
     if (ShTicks() - PageAt < PAGE_MS + 3 * 60 + 40) { ShWantFrames(); ShInvalidateWindow(w); }
 }
 
-static VOID Opened(PSHWINDOW w) { UNREFERENCED_PARAMETER(w); UNREFERENCED_PARAMETER(DetailFrom); Group = Detail = -1; ScrollX = 0; PageAt = ShTicks(); }
+static VOID Opened(PSHWINDOW w) { UNREFERENCED_PARAMETER(DetailFrom); Group = Detail = -1; ScrollX = 0; PageAt = ShTicks(); Full = TRUE; ShSetFullScreen(w, TRUE); }
+static BOOLEAN QueryClose(PSHWINDOW w) { Full = FALSE; ShSetFullScreen(w, FALSE); return TRUE; }
 
 VOID StoreInitialize(VOID)
 {
     SHWINDOW *w = &StoreWindow;
     w->Title = "Apex Store";
     w->Icon = ShIcons.Store16 ? ShIcons.Store16 : ShIcons.Setup;
-    w->Rect = MakeRect(40, 24, 930, 650);
-    w->MinW = 640; w->MinH = 480;
+    w->Frameless = TRUE;                            /* full screen, as Windows 8's apps were */
+    w->Rect = MakeRect(0, 0, Apxw.Width, Apxw.Height);
     w->Paint = Paint; w->HitTest = HitTest; w->Click = Click; w->Key = Key; w->Wheel = Wheel; w->Tick = Tick; w->Opened = Opened;
+    w->QueryClose = QueryClose;
     w->NoDarkFilter = TRUE;
     ShRegisterWindow(w);
 }

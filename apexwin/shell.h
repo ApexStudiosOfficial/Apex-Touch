@@ -553,9 +553,11 @@ int     ShActionCenterIssues(VOID);        /* xpextras.c: the important things A
 VOID  VistaCpInitialize(VOID);
 extern SHWINDOW PhotoGalleryWindow;          /* photogal.c */
 VOID  PhotoGalleryInitialize(VOID);
-extern SHWINDOW ContactsWindow, CalendarWindow;
+extern SHWINDOW ContactsWindow, CalendarWindow;   /* contacts.c */
 extern SHWINDOW StoreWindow;                   /* store.c: the Apex Store */
-VOID    StoreInitialize(VOID);   /* contacts.c */
+VOID    StoreInitialize(VOID);
+VOID    StoreLeave(VOID);                      /* the Windows key: the full-screen Store steps aside */
+VOID    ShMinimizeWindow(PSHWINDOW w);
 VOID  ContactsInitialize(VOID);
 ULONG ShContactsList(PCHAR Out, ULONG Size);
 VOID  MailComposeTo(PCSTR Address);              /* mail99.c */

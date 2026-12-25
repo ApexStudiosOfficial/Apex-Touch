@@ -1606,6 +1606,8 @@ BOOLEAN ShRequestClose(PSHWINDOW w)
     return TRUE;
 }
 
+static VOID MinimizeWindow(PSHWINDOW w);
+VOID ShMinimizeWindow(PSHWINDOW w) { MinimizeWindow(w); }
 static VOID MinimizeWindow(PSHWINDOW w)
 {
     if (ShSetupMode) return;                     /* no taskbar to bring it back from */
@@ -2878,7 +2880,11 @@ static VOID RenderRegion(RECT r)
     GdiSetClip(s, &r);
     if (LogonActive) { LogonPaint(s, W, H); GdiSetClip(s, NULL); return; }
     if (UacBack) { GdiCopySurface(s, UacBack, r); UacPaint(s, W, H); GdiSetClip(s, NULL); return; }
-    if (FullWin && IsVisible(FullWin)) { FullWin->Paint(FullWin, s, full); ShCharmsPaint(s); GdiSetClip(s, NULL); return; }
+    if (FullWin && IsVisible(FullWin)) {
+        FullWin->Hot = (Hot.Win == FullWin && Hot.Part == HP_WIN_CLIENT) ? Hot.Element : 0;          /* (so a full-screen window shows what's under the pointer) */
+        FullWin->Pressed = (Pressed.Win == FullWin && Pressed.Part == HP_WIN_CLIENT) ? Pressed.Element : 0;
+        FullWin->Paint(FullWin, s, full); ShCharmsPaint(s); GdiSetClip(s, NULL); return;
+    }
     if (MenuOpen && !ShSetupMode && SmScreen() == SMSCREEN_OPAQUE) {    /* the Start screen hides everything else */
         DrawStartMenu(s);
         ShCharmsPaint(s);                       /* ApexOS Touch: the charms, over the Start screen */
@@ -3087,7 +3093,7 @@ static VOID SubInvoke(int Index)
 static VOID ToggleMenu(BOOLEAN Open)
 {
     if (MenuOpen == Open) return;
-    if (Open) PcSettingsLeave();                      /* ApexOS Touch: the Windows key leaves PC settings for the Start screen */
+    if (Open) { PcSettingsLeave(); StoreLeave(); }    /* ApexOS Touch: the Windows key leaves PC settings and the Store for the Start screen */
     MenuOpen = Open;
     if (Open) { SmOpened(); MenuOpenedAt = KeQueryTickCount(); MenuSlowMo = ShiftDown ? 10 : 1; }
     ShInvalidate(Open ? MenuAnimArea() : InflateRectR(MenuRect(), 12));
