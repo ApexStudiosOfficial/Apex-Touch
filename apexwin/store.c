@@ -10,9 +10,8 @@
  * group after group, the way Windows 8's apps did. "Install" runs the product's Setup from its disc (Apex Office,
  * Games, Plus, Live) when the disc is in, or says which disc to put in; the apps that come with ApexOS Touch open.
  *
- * It runs full screen, as Windows 8's apps did: no frame, no taskbar. Point at the top edge and Windows 8.1's bar comes
- * down with its minimize and close buttons; the Windows key puts it away to the Start screen (its tile brings it
- * back); Esc on the front page, or Alt+F4, closes it.
+ * It runs full screen, as Windows 8's apps did, like the Start screen: no title bar, no frame, no taskbar. The Windows
+ * key puts it away to the Start screen (its tile brings it back); Esc on the front page, or Alt+F4, closes it.
  */
 #define STORE_GET "Install"
 #include "shell.h"
@@ -132,7 +131,7 @@ static BOOLEAN Full;                                /* showing full screen */
 #define T 150                                       /* a square tile */
 #define G 10                                        /* the gap between tiles */
 
-enum { ID_BACK = EL_FIRST, ID_GET, ID_TOP, ID_TOPMIN, ID_TOPCLOSE, ID_DTAB = 10, ID_GROUP = 20, ID_TILE = 100 };
+enum { ID_BACK = EL_FIRST, ID_GET, ID_DTAB = 10, ID_GROUP = 20, ID_TILE = 100 };
 static struct { RECT R; int Id; } Hits[96];
 static int HitN;
 static VOID Hit(RECT r, int id) { if (HitN < (int)ARRAYSIZE(Hits)) { Hits[HitN].R = r; Hits[HitN].Id = id; HitN++; } }
@@ -303,27 +302,7 @@ static VOID PaintPage(PSHWINDOW w, PSURFACE s, RECT c)
     GdiSetClip(s, &keep);
 }
 
-/* Windows 8.1's title bar: it comes down while the pointer is at the top edge */
-static BOOLEAN TopShown(PSHWINDOW w) { return w->Hot == ID_TOP || w->Hot == ID_TOPMIN || w->Hot == ID_TOPCLOSE; }
-static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
-{
-    HitN = 0;
-    PaintPage(w, s, c);
-    if (!TopShown(w)) { Hit(MakeRect(c.left, c.top, c.right - c.left, 6), ID_TOP); return; }
-    RECT bar = MakeRect(c.left, c.top, c.right - c.left, 32);
-    GdiFillRect(s, bar, RGB(255, 255, 255));
-    GdiFillRect(s, MakeRect(bar.left, bar.bottom, bar.right - bar.left, 1), RGB(200, 200, 200));
-    if (ShIcons.Store16) GdiDrawImageScaled(s, ShIcons.Store16, MakeRect(bar.left + 8, bar.top + 8, 16, 16), 255);
-    FontDraw(s, Apxw.FontUi, bar.left + 32, bar.top + 21, "Apex Store", RGB(0, 0, 0));
-    Hit(bar, ID_TOP);
-    RECT mn = MakeRect(bar.right - 92, bar.top, 46, 32), cl = MakeRect(bar.right - 46, bar.top, 46, 32);
-    if (w->Hot == ID_TOPMIN) GdiFillRect(s, mn, RGB(220, 220, 220));
-    GdiFillRect(s, MakeRect(mn.left + 18, mn.top + 16, 10, 1), RGB(0, 0, 0));
-    if (w->Hot == ID_TOPCLOSE) GdiFillRect(s, cl, RGB(232, 17, 35));
-    ULONG xc = w->Hot == ID_TOPCLOSE ? RGB(255, 255, 255) : RGB(0, 0, 0);
-    for (LONG k = 0; k < 10; k++) { GdiFillRect(s, MakeRect(cl.left + 18 + k, cl.top + 11 + k, 1, 1), xc); GdiFillRect(s, MakeRect(cl.left + 27 - k, cl.top + 11 + k, 1, 1), xc); }
-    Hit(mn, ID_TOPMIN); Hit(cl, ID_TOPCLOSE);
-}
+static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c) { HitN = 0; PaintPage(w, s, c); }    /* no title bar: the whole screen is the app's */
 
 static VOID Leave(PSHWINDOW w, BOOLEAN Close)
 {
@@ -353,8 +332,6 @@ static int DetailFrom = -1;
 static VOID Click(PSHWINDOW w, int id, LONG x, LONG y, BOOLEAN Dbl)
 {
     UNREFERENCED_PARAMETER(x); UNREFERENCED_PARAMETER(y); UNREFERENCED_PARAMETER(Dbl);
-    if (id == ID_TOPCLOSE) { Leave(w, TRUE); return; }
-    if (id == ID_TOPMIN) { Leave(w, FALSE); return; }
     if (id == ID_BACK) { if (Detail >= 0) Go(Group, -1); else Go(-1, -1); }
     else if (id == ID_GET && Detail >= 0) Get(Detail);
     else if (id >= ID_DTAB && id < ID_DTAB + 2) DetailTab = id - ID_DTAB;
