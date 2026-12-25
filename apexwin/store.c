@@ -18,10 +18,11 @@
 
 SHWINDOW StoreWindow;
 
-/* Kind: 0 a disc's (Setup from that disc), 1 built in (opens straight away) */
+/* Kind: 0 a disc's (Setup from that disc), 1 built in (opens straight away), 2 the Store's own (it comes with
+   the system, in \SystemRoot\EXTRAS, and installs from here) */
 typedef struct { PCSTR Name, Maker, About, Volume, Run, Product, Iso, Category; UCHAR Kind, Game, Stars; ULONG Color; } SAPP;
 static const SAPP Apps[] = {
-    { "Apex Office", "Apex Studios", "Write, Sheets, Show, Publish, Notebook, Base, Mail and more - the whole Office suite, on its own disc.", "APEX_OFFICE", "write.exe", "Apex Office", "ApexOffice", "Productivity", 0, 0, 5, RGB(210, 71, 38) },
+    { "Apex Office 2012", "Apex Studios", "Write, Sheets, Show, Publish, Notebook, Base, Mail and more - the whole Office suite, in Office 2013's flat, white look: CAPITAL tabs, the FILE tab in each program's colour. It comes with ApexOS Touch: get it here.", NULL, "write.exe", "Apex Office", NULL, "Productivity", 2, 0, 5, RGB(210, 71, 38) },
     { "Apex Games", "Apex Studios", "ClassiCube, RetroArch, UZDoom and more games, on their own disc.", "APEX_GAMES", "classicube.exe", "ClassiCube", "ApexGames", "Action & adventure", 0, 1, 5, RGB(16, 124, 16) },
     { "Apex Plus", "Apex Studios", "Theme Creator, Media Center extras and the Plus games: FreeCell, Hearts, Reversi and more.", "APEX_PLUS", "themecreator.exe", "Apex Plus", "ApexPlus", "Personalization", 0, 0, 4, RGB(0, 120, 215) },
     { "Apex Live", "Apex Studios", "Chat, Family Safety, Film Editor, Writer and Sam, your assistant.", "APEX_LIVE", "sam.exe", "Apex Live", "ApexLive", "Social", 0, 0, 4, RGB(0, 153, 188) },
@@ -54,6 +55,7 @@ static BOOLEAN Installed(int i) { return Apps[i].Kind == 1 || (Apps[i].Product &
 static PAPXIMAGE AppImage(int i)
 {
     if (Apps[i].Kind == 1) { const SH_PROGRAM *p = ShFindProgram(Apps[i].Run); if (p && p->Icon && *p->Icon) return *p->Icon; }
+    if (Apps[i].Kind == 2) { const SH_PROGRAM *p = ShFindProgram("write.exe"); if (p && p->Icon && *p->Icon && Installed(i)) return *p->Icon; return ShIcons.Doc; }
     switch (i) { case 0: return ShIcons.Doc; case 1: return ShIcons.Cards; case 2: return ShIcons.Themes; default: return ShIcons.Users; }
 }
 static WCHAR DiscWith(PCSTR Volume)         /* the CD drive holding that disc, or 0 */
@@ -75,6 +77,12 @@ static WCHAR DiscWith(PCSTR Volume)         /* the CD drive holding that disc, o
 static VOID Get(int i)
 {
     if (Apps[i].Kind == 1) { ShLaunch(Apps[i].Run); return; }
+    if (Apps[i].Kind == 2) {                        /* the Store's own copy, which Setup put in \SystemRoot\EXTRAS */
+        if (Installed(i)) { if (!ShLaunch(Apps[i].Run)) ShOpenWindow(&AppWizWindow); return; }
+        if (!NT_SUCCESS(ShRunProgramFile(L"\\SystemRoot\\EXTRAS\\OFFICE\\SETUP.EXE", L"/auto", TRUE)))
+            ShErrorBox(&StoreWindow, "Apex Store", "Apex Office couldn't be installed: its files aren't on this computer. Run Setup from the ApexOS disc to repair it.");
+        return;
+    }
     if (Installed(i)) { if (!ShLaunch(Apps[i].Run)) ShOpenWindow(&AppWizWindow); return; }
     WCHAR l = DiscWith(Apps[i].Volume);
     if (l) {
@@ -131,7 +139,7 @@ static BOOLEAN Full;                                /* showing full screen */
 #define T 150                                       /* a square tile */
 #define G 10                                        /* the gap between tiles */
 
-enum { ID_BACK = EL_FIRST, ID_GET, ID_DTAB = 10, ID_GROUP = 20, ID_TILE = 100 };
+enum { ID_BACK = EL_FIRST, ID_GET, ID_DTAB = 20, ID_GROUP = 30, ID_TILE = 100 };
 static struct { RECT R; int Id; } Hits[96];
 static int HitN;
 static VOID Hit(RECT r, int id) { if (HitN < (int)ARRAYSIZE(Hits)) { Hits[HitN].R = r; Hits[HitN].Id = id; HitN++; } }
@@ -205,7 +213,7 @@ static VOID PaintDetail(PSHWINDOW w, PSURFACE s, RECT c)
     PCSTR t = Installed(i) ? "Open" : "Install";
     FontDraw(s, Apxw.FontUi, g.left + (130 - FontMeasure(Apxw.FontUi, t)) / 2, g.top + 23, t, w->Hot == ID_GET ? DEEP : RGB(255, 255, 255));
     Hit(g, ID_GET);
-    if (Installed(i)) FontDraw(s, Apxw.FontSmall, x, y + 124, Apps[i].Kind ? "You have this app." : "You own this. It's installed.", RGB(220, 240, 220));
+    if (Installed(i)) FontDraw(s, Apxw.FontSmall, x, y + 124, Apps[i].Kind == 1 ? "You have this app." : "You own this. It's installed.", RGB(220, 240, 220));
     FontDraw(s, Apxw.FontUi, x, y + 160, Apps[i].Category, RGB(255, 255, 255));
     FontDraw(s, Apxw.FontSmall, x, y + 180, Apps[i].Maker, RGB(220, 240, 220));
     AppSquare(s, MakeRect(x, y + 200, 120, 120), i, Apps[i].Color);
@@ -229,7 +237,7 @@ static VOID PaintDetail(PSHWINDOW w, PSURFACE s, RECT c)
         ShDrawWrapped(s, Apxw.FontUi, px, y + 292, MIN(pw, 420L), Apps[i].About, RGB(255, 255, 255), 4);
     } else {
         static PCSTR const k[] = { "Published by", "Category", "Installation", "Supported processors", "Languages" };
-        PCSTR v[] = { Apps[i].Maker, Apps[i].Category, Apps[i].Kind ? "Comes with ApexOS Touch" : "From its own disc", "x86, x64", "English" };
+        PCSTR v[] = { Apps[i].Maker, Apps[i].Category, Apps[i].Kind == 2 ? "From the Apex Store" : Apps[i].Kind ? "Comes with ApexOS Touch" : "From its own disc", "x86, x64", "English" };
         for (int n = 0; n < 5; n++) {
             FontDraw(s, Apxw.FontUiBold, px, y + 10 + n * 46, k[n], RGB(255, 255, 255));
             FontDraw(s, Apxw.FontUi, px, y + 28 + n * 46, v[n], RGB(220, 240, 220));

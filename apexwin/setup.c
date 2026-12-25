@@ -747,7 +747,7 @@ static BOOLEAN SkipPath(PCWSTR Rel, BOOLEAN Dir)
     if (!_wcsicmp(Rel, L"MEDIA\\SPACE") || !_wcsicmp(Rel, L"MEDIA\\SEA") || !_wcsicmp(Rel, L"MEDIA\\FIELD")) return !FeatOn[FeatureIndex("Sounds")];
     if (!_wcsicmp(Rel, L"PINBALL")) return !FeatOn[FeatureIndex("Games")];
     if (!_wcsicmp(Rel, L"SPEECH")) return !FeatOn[FeatureIndex("Speech")];
-    if (!_wcsicmp(Rel, L"EXTRAS\\OFFICE")) return !FeatWanted(FeatureIndex("Office"));          /* Ultimate's, if chosen */
+    if (!_wcsicmp(Rel, L"EXTRAS\\OFFICE")) return FALSE;                  /* Apex Office: the Apex Store installs it from here */
     if (!_wcsicmp(Rel, L"EXTRAS\\GAMES")) return !FeatWanted(FeatureIndex("ApexGames"));
     if (!Dir && !_wcsnicmp(Rel, L"WEB\\", 4) && !FeatOn[FeatureIndex("Backgrounds")]) {
         PCWSTR name = Rel + 4;

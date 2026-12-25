@@ -423,8 +423,10 @@ $(B)/ApexOS-Full-$(ARCH).iso: $(PX64_RT) $(PX64_FT) $(HOSTSETUP) $(B)/upgrade/SE
 
 # ApexOS Touch (the one disc): the system above, marked as ApexOS Touch - one product, which the code underneath
 # calls Professional on x86. Setup takes ApexOS Touch keys only (docs/ProductKeys.txt).
-$(B)/ApexOSTouch.iso: $(B)/ApexOS-Full-$(ARCH).iso Makefile tools/mkotf.py $(wildcard assets/plus99/*.JPG)
+$(B)/ApexOSTouch.iso: $(B)/ApexOS-Full-$(ARCH).iso Makefile tools/mkotf.py $(wildcard assets/plus99/*.JPG) $(B)/ApexOffice.iso
 	rm -rf $(B)/iso-touch && cp -r $(B)/iso $(B)/iso-touch
+	mkdir -p $(B)/iso-touch/APEX/EXTRAS && cp -r $(B)/office/disc $(B)/iso-touch/APEX/EXTRAS/OFFICE   # Apex Office: in the Apex Store, not on a disc of its own
+	printf 'Edition=Complete\r\nBundled=1\r\n' > $(B)/iso-touch/APEX/EXTRAS/OFFICE/EDITION.INI
 	$(PY) tools/mkotf.py $(B)/iso-touch/APEX/FONTS
 	cp assets/plus99/*.JPG $(B)/iso-touch/APEX/WEB/
 	printf '[Edition]\r\nArch=x86\r\nProduct=ApexOS Touch\r\n' > $(B)/iso-touch/APEX/EDITION.INI
@@ -471,7 +473,8 @@ $(B)/sdk/APEXOS.DLL: $(B)/sdk/apexos_stub.c $(B)/sdk/apexos.def
 	$(CC) $(PROGC) -ffreestanding -fno-pic -fno-ident -w -c $(B)/sdk/apexos_stub.c -o $(B)/sdk/apexos_stub.o
 	$(LD) -m $(PEEMU) --no-leading-underscore --dll -e 0 -nostdlib -o $@ $(B)/sdk/apexos_stub.o $(B)/sdk/apexos.def
 
-PCFLAGS := $(KCFLAGS) -DAPEX_PROGRAM -include $(B)/sdk/apexdata.h -Isdk -Ioffice/common
+OFC_YEAR ?= 2012
+PCFLAGS := $(KCFLAGS) -DAPEX_PROGRAM -include $(B)/sdk/apexdata.h -Isdk -Ioffice/common -DOFC_YEAR=$(OFC_YEAR)
 PROG_HDR := $(KERNEL_HDR) $(B)/sdk/apexdata.h $(wildcard sdk/*.h) $(wildcard office/common/*.h) $(wildcard ga/service/*.h)
 $(B)/pobj/%.o: %.c $(PROG_HDR)
 	@mkdir -p $(dir $@)
@@ -543,7 +546,7 @@ $(B)/office.stamp: tools/iconsets.py tools/mkoffice.py build/officefonts.stamp
 	cp -r $(OFONTS) $(B)/office/disc/FONTS
 	@touch $@
 $(B)/ApexOffice.iso: $(OFFICE_FILES) $(B)/office.stamp tools/mkiso.py
-	$(PY) tools/mkautorun.py $(B)/office/disc "Apex Office"
+	$(PY) tools/mkautorun.py $(B)/office/disc "Apex Office $(OFC_YEAR)"
 	APEX_VOLID=APEX_OFFICE $(PY) tools/mkiso.py $(B)/office/disc - $@
 
 # ------------------------------------------------------------------ the upgrade (Milestone 29)
