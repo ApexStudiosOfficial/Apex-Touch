@@ -19,10 +19,21 @@
 SHWINDOW StoreWindow;
 
 /* Kind: 0 a disc's (Setup from that disc), 1 built in (opens straight away), 2 the Store's own (it comes with
-   the system, in \SystemRoot\EXTRAS, and installs from here) */
+   the system, in \SystemRoot\EXTRAS, and installs from here), 3 one of the Store's apps and games (storeapps.c):
+   Install puts it on Start and in All apps */
 typedef struct { PCSTR Name, Maker, About, Volume, Run, Product, Iso, Category; UCHAR Kind, Game, Stars; ULONG Color; } SAPP;
 static const SAPP Apps[] = {
     { "Apex Office 2012", "Apex Studios", "Write, Sheets, Show, Publish, Notebook, Base, Mail and more - the whole Office suite, in Office 2013's flat, white look: CAPITAL tabs, the FILE tab in each program's colour. It comes with ApexOS Touch: get it here.", NULL, "write.exe", "Apex Office", NULL, "Productivity", 2, 0, 5, RGB(210, 71, 38) },
+    { "Rope Drop", "Pocket Pine Games", "Cut the ropes to swing the sweet into Nibbo's mouth. Gather the stars, dodge the spikes, pop the bubbles: eight levels of physics puzzles.", NULL, "ropedrop.exe", NULL, NULL, "Puzzle & trivia", 3, 1, 5, RGB(27, 161, 226) },
+    { "Apex Weather", "ApexSoft", "Today's weather over a picture of the sky, the next ten days, the hours ahead and each month's averages, for eight places. Its live tile shows the temperature.", NULL, "weather.exe", NULL, NULL, "Weather", 3, 0, 4, RGB(38, 114, 236) },
+    { "Word Grid", "Letterbox Studio", "Find as many words as you can in a 4 by 4 grid of letters before two minutes run out. Drag across the tiles or type.", NULL, "wordgrid.exe", NULL, NULL, "Word", 3, 1, 5, RGB(0, 171, 169) },
+    { "Apex News", "ApexSoft", "The day's stories, by section: top stories, technology, sports, science, arts and business. Its live tile turns through the headlines.", NULL, "news.exe", NULL, NULL, "News & weather", 3, 0, 4, RGB(165, 0, 38) },
+    { "Apex Reader", "ApexSoft", "Read text files, RTF documents and PDFs page by page, side by side. Find, zoom, and one or two pages at a time.", NULL, "reader.exe", NULL, NULL, "Books & reference", 3, 0, 4, RGB(127, 0, 85) },
+    { "Apex Music Hub", "ApexSoft", "Your music, dark and full screen: what's playing, your albums, artists and songs. Plays MP3 and WAV files.", NULL, "musichub.exe", NULL, NULL, "Music & video", 3, 0, 4, RGB(235, 90, 0) },
+    { "Apex Recipes", "ApexSoft", "Recipes for breakfast, dinner and baking, with a cooking mode in giant letters you can read from across the kitchen.", NULL, "recipes.exe", NULL, NULL, "Food & dining", 3, 0, 5, RGB(96, 169, 23) },
+    { "Minefield Adventure", "Northwind Play", "Classic minesweeping in three sizes, plus Adventure: walk the explorer across the field, picking up gems, to the exit.", NULL, "minefield.exe", NULL, NULL, "Puzzle & trivia", 3, 1, 4, RGB(22, 96, 46) },
+    { "Tile Match Saga", "Bright Gem Games", "Swap tiles to make rows of three. Twelve levels along a winding map, each with a score to beat in so many moves.", NULL, "tilematch.exe", NULL, NULL, "Puzzle & trivia", 3, 1, 4, RGB(162, 0, 255) },
+    { "Sky Dash", "Afterburn Arcade", "Hold to fly, let go to fall: steer the jetpack pilot past zappers and missiles and grab the coins. How far can you get?", NULL, "skydash.exe", NULL, NULL, "Action & adventure", 3, 1, 5, RGB(240, 150, 9) },
     { "Apex Games", "Apex Studios", "ClassiCube, RetroArch, UZDoom and more games, on their own disc.", "APEX_GAMES", "classicube.exe", "ClassiCube", "ApexGames", "Action & adventure", 0, 1, 5, RGB(16, 124, 16) },
     { "Apex Plus", "Apex Studios", "Theme Creator, Media Center extras and the Plus games: FreeCell, Hearts, Reversi and more.", "APEX_PLUS", "themecreator.exe", "Apex Plus", "ApexPlus", "Personalization", 0, 0, 4, RGB(0, 120, 215) },
     { "Apex Live", "Apex Studios", "Chat, Family Safety, Film Editor, Writer and Sam, your assistant.", "APEX_LIVE", "sam.exe", "Apex Live", "ApexLive", "Social", 0, 0, 4, RGB(0, 153, 188) },
@@ -51,9 +62,13 @@ static const SAPP Apps[] = {
 };
 #define NAPPS ((int)ARRAYSIZE(Apps))
 
-static BOOLEAN Installed(int i) { return Apps[i].Kind == 1 || (Apps[i].Product && ShProductInstalled(Apps[i].Product)); }
+static BOOLEAN Installed(int i) { return Apps[i].Kind == 1 || (Apps[i].Kind == 3 && StoreAppInstalled(Apps[i].Run)) || (Apps[i].Product && ShProductInstalled(Apps[i].Product)); }
+static int Installing = -1;                         /* the Store's app being installed (its progress bar), and since when */
+static ULONGLONG InstallAt;
+#define INSTALL_MS 1800
 static PAPXIMAGE AppImage(int i)
 {
+    if (Apps[i].Kind == 3) for (ULONG k = 0; k < ShProgramCount; k++) if (!_stricmp(ShPrograms[k].Exe, Apps[i].Run) && ShPrograms[k].Icon) return *ShPrograms[k].Icon;
     if (Apps[i].Kind == 1) { const SH_PROGRAM *p = ShFindProgram(Apps[i].Run); if (p && p->Icon && *p->Icon) return *p->Icon; }
     if (Apps[i].Kind == 2) { const SH_PROGRAM *p = ShFindProgram("write.exe"); if (p && p->Icon && *p->Icon && Installed(i)) return *p->Icon; return ShIcons.Doc; }
     switch (i) { case 0: return ShIcons.Doc; case 1: return ShIcons.Cards; case 2: return ShIcons.Themes; default: return ShIcons.Users; }
@@ -77,6 +92,11 @@ static WCHAR DiscWith(PCSTR Volume)         /* the CD drive holding that disc, o
 static VOID Get(int i)
 {
     if (Apps[i].Kind == 1) { ShLaunch(Apps[i].Run); return; }
+    if (Apps[i].Kind == 3) {                        /* the Store's apps: a moment's progress, then it's on Start */
+        if (Installed(i)) { ShLaunch(Apps[i].Run); return; }
+        if (Installing < 0) { Installing = i; InstallAt = ShTicks(); ShWantFrames(); }
+        return;
+    }
     if (Apps[i].Kind == 2) {                        /* the Store's own copy, which Setup put in \SystemRoot\EXTRAS */
         if (Installed(i)) { if (!ShLaunch(Apps[i].Run)) ShOpenWindow(&AppWizWindow); return; }
         if (!NT_SUCCESS(ShRunProgramFile(L"\\SystemRoot\\EXTRAS\\OFFICE\\SETUP.EXE", L"/auto", TRUE)))
@@ -139,13 +159,24 @@ static BOOLEAN Full;                                /* showing full screen */
 #define T 150                                       /* a square tile */
 #define G 10                                        /* the gap between tiles */
 
-enum { ID_BACK = EL_FIRST, ID_GET, ID_DTAB = 20, ID_GROUP = 30, ID_TILE = 100 };
+enum { ID_BACK = EL_FIRST, ID_GET, ID_UNINSTALL, ID_DTAB = 20, ID_GROUP = 30, ID_TILE = 100 };
 static struct { RECT R; int Id; } Hits[96];
 static int HitN;
 static VOID Hit(RECT r, int id) { if (HitN < (int)ARRAYSIZE(Hits)) { Hits[HitN].R = r; Hits[HitN].Id = id; HitN++; } }
 
-static PCSTR const GroupNames[3] = { "Spotlight", "Apps", "Games" };
-static BOOLEAN InGroup(int g, int i) { return g == 0 ? i < 4 : g == 1 ? !Apps[i].Game && Apps[i].Kind : Apps[i].Game && Apps[i].Kind; }
+#define NGROUPS 5
+static PCSTR const GroupNames[NGROUPS] = { "Spotlight", "Top free apps", "Top free games", "Apex discs", "Included with ApexOS" };
+static const int Spot[4] = { 1, 0, 2, 3 };          /* Spotlight: Rope Drop big, Apex Office wide, Apex Weather and Word Grid */
+static BOOLEAN InGroup(int g, int i)
+{
+    switch (g) {
+    case 0: return i == Spot[0] || i == Spot[1] || i == Spot[2] || i == Spot[3];
+    case 1: return (Apps[i].Kind == 3 || Apps[i].Kind == 2) && !Apps[i].Game;
+    case 2: return Apps[i].Kind == 3 && Apps[i].Game;
+    case 3: return Apps[i].Kind == 0;
+    default: return Apps[i].Kind == 1;
+    }
+}
 
 /* the entrance: each group comes in from the right a little after the one before it */
 static LONG Enter(int k) { if (!ShAnimations) return 0; ULONGLONG t = ShTicks() - PageAt; LONG d = (LONG)k * 60; if ((LONG)MIN(t, (ULONGLONG)100000) < d) return 140; return (256 - EaseOut256(PageAt + d, PAGE_MS - 100)) * 140 / 256; }
@@ -210,10 +241,21 @@ static VOID PaintDetail(PSHWINDOW w, PSURFACE s, RECT c)
     RECT g = MakeRect(x, y + 66, 130, 36);
     GdiFillRect(s, g, w->Hot == ID_GET ? RGB(255, 255, 255) : DEEP);
     GdiRoundFrame(s, g, 0, RGB(255, 255, 255)); GdiRoundFrame(s, InflateRectR(g, -1), 0, RGB(255, 255, 255));
-    PCSTR t = Installed(i) ? "Open" : "Install";
+    PCSTR t = Installed(i) ? "Open" : Installing == i ? "Installing..." : "Install";
     FontDraw(s, Apxw.FontUi, g.left + (130 - FontMeasure(Apxw.FontUi, t)) / 2, g.top + 23, t, w->Hot == ID_GET ? DEEP : RGB(255, 255, 255));
     Hit(g, ID_GET);
+    if (Installing == i) {                          /* Windows 8's dots-and-bar while it installs */
+        LONG p = (LONG)MIN(ShTicks() - InstallAt, (ULONGLONG)INSTALL_MS) * 130 / INSTALL_MS;
+        GdiFillRect(s, MakeRect(x, y + 108, 130, 4), ARGB(80, 255, 255, 255));
+        GdiFillRect(s, MakeRect(x, y + 108, p, 4), RGB(255, 255, 255));
+    }
     if (Installed(i)) FontDraw(s, Apxw.FontSmall, x, y + 124, Apps[i].Kind == 1 ? "You have this app." : "You own this. It's installed.", RGB(220, 240, 220));
+    if (Installed(i) && Apps[i].Kind == 3) {        /* the Store's apps come off again here */
+        RECT u = MakeRect(x + 140, y + 66, 110, 36);
+        FontDraw(s, Apxw.FontUi, u.left + 10, u.top + 23, "Uninstall", w->Hot == ID_UNINSTALL ? RGB(255, 255, 255) : RGB(200, 235, 200));
+        if (w->Hot == ID_UNINSTALL) GdiFillRect(s, MakeRect(u.left + 10, u.top + 26, FontMeasure(Apxw.FontUi, "Uninstall"), 1), RGB(255, 255, 255));
+        Hit(u, ID_UNINSTALL);
+    }
     FontDraw(s, Apxw.FontUi, x, y + 160, Apps[i].Category, RGB(255, 255, 255));
     FontDraw(s, Apxw.FontSmall, x, y + 180, Apps[i].Maker, RGB(220, 240, 220));
     AppSquare(s, MakeRect(x, y + 200, 120, 120), i, Apps[i].Color);
@@ -237,7 +279,7 @@ static VOID PaintDetail(PSHWINDOW w, PSURFACE s, RECT c)
         ShDrawWrapped(s, Apxw.FontUi, px, y + 292, MIN(pw, 420L), Apps[i].About, RGB(255, 255, 255), 4);
     } else {
         static PCSTR const k[] = { "Published by", "Category", "Installation", "Supported processors", "Languages" };
-        PCSTR v[] = { Apps[i].Maker, Apps[i].Category, Apps[i].Kind == 2 ? "From the Apex Store" : Apps[i].Kind ? "Comes with ApexOS Touch" : "From its own disc", "x86, x64", "English" };
+        PCSTR v[] = { Apps[i].Maker, Apps[i].Category, Apps[i].Kind >= 2 ? "From the Apex Store" : Apps[i].Kind ? "Comes with ApexOS Touch" : "From its own disc", "x86, x64", "English" };
         for (int n = 0; n < 5; n++) {
             FontDraw(s, Apxw.FontUiBold, px, y + 10 + n * 46, k[n], RGB(255, 255, 255));
             FontDraw(s, Apxw.FontUi, px, y + 28 + n * 46, v[n], RGB(220, 240, 220));
@@ -262,7 +304,7 @@ static VOID PaintPage(PSHWINDOW w, PSURFACE s, RECT c)
     if (Group >= 0) {                               /* a group's page: all of it, as a list of tiles */
         int n = 0;
         for (int i = 0; i < NAPPS; i++) {
-            if (Group == 0 ? Apps[i].Kind != 0 : !InGroup(Group, i)) continue;
+            if (!InGroup(Group, i)) continue;
             LONG col = n / rows, row = n % rows, e = Enter((int)col);
             RECT r = MakeRect(x + col * (310 + G) + e, top + row * (T + G) - 30, 310, T);
             RECT sq = MakeRect(r.left, r.top, T, T);
@@ -278,15 +320,15 @@ static VOID PaintPage(PSHWINDOW w, PSURFACE s, RECT c)
         }
         ContentW = ((n + rows - 1) / rows) * (310 + G) + LEFT + 40;
     } else {                                        /* the panorama */
-        for (int g = 0; g < 3; g++) {
+        for (int g = 0; g < NGROUPS; g++) {
             LONG e = Enter(g), gx = x + e;
             Header(w, s, gx, top - 14, g);
             LONG ty = top + 8;
             if (g == 0) {
-                Tile(w, s, MakeRect(gx, ty, 2 * T + G, rows >= 2 ? 2 * T + G : T), 0);
+                Tile(w, s, MakeRect(gx, ty, 2 * T + G, rows >= 2 ? 2 * T + G : T), Spot[0]);
                 LONG cx = gx + 2 * T + 2 * G;
-                Tile(w, s, MakeRect(cx, ty, 2 * T + G, T), 1);
-                if (rows >= 2) { Tile(w, s, MakeRect(cx, ty + T + G, T, T), 2); Tile(w, s, MakeRect(cx + T + G, ty + T + G, T, T), 3); }
+                Tile(w, s, MakeRect(cx, ty, 2 * T + G, T), Spot[1]);
+                if (rows >= 2) { Tile(w, s, MakeRect(cx, ty + T + G, T, T), Spot[2]); Tile(w, s, MakeRect(cx + T + G, ty + T + G, T, T), Spot[3]); }
                 x += 4 * T + 4 * G + 70;
             } else {
                 int n = 0;
@@ -342,8 +384,9 @@ static VOID Click(PSHWINDOW w, int id, LONG x, LONG y, BOOLEAN Dbl)
     UNREFERENCED_PARAMETER(x); UNREFERENCED_PARAMETER(y); UNREFERENCED_PARAMETER(Dbl);
     if (id == ID_BACK) { if (Detail >= 0) Go(Group, -1); else Go(-1, -1); }
     else if (id == ID_GET && Detail >= 0) Get(Detail);
+    else if (id == ID_UNINSTALL && Detail >= 0 && Apps[Detail].Kind == 3) StoreAppSetInstalled(Apps[Detail].Run, FALSE);
     else if (id >= ID_DTAB && id < ID_DTAB + 2) DetailTab = id - ID_DTAB;
-    else if (id >= ID_GROUP && id < ID_GROUP + 3) Go(id - ID_GROUP, -1);
+    else if (id >= ID_GROUP && id < ID_GROUP + NGROUPS) Go(id - ID_GROUP, -1);
     else if (id >= ID_TILE && id < ID_TILE + NAPPS) Go(Group, id - ID_TILE);
     ShInvalidateWindow(w);
 }
@@ -373,6 +416,10 @@ static VOID Tick(PSHWINDOW w)
 {
     if (!w->Open || w->Minimized) return;
     if (!Full) { Full = TRUE; ShSetFullScreen(w, TRUE); PageAt = ShTicks(); }     /* back from the taskbar or the Start screen: full screen again */
+    if (Installing >= 0) {
+        if (ShTicks() - InstallAt >= INSTALL_MS) { StoreAppSetInstalled(Apps[Installing].Run, TRUE); ShPlaySound(SND_NOTIFY); Installing = -1; }
+        ShWantFrames(); ShInvalidateWindow(w);
+    }
     if (!ShAnimations) return;
     if (ShTicks() - PageAt < PAGE_MS + 3 * 60 + 40) { ShWantFrames(); ShInvalidateWindow(w); }
 }

@@ -1506,7 +1506,8 @@ static ULONG W8TileColor(int Prog)
                                  RGB(214, 76, 36), RGB(0, 112, 192), RGB(140, 92, 40), RGB(0, 120, 100), RGB(180, 50, 150),
                                  RGB(50, 110, 60), RGB(200, 112, 0) };
     if (Prog < 0 || (ULONG)Prog >= ShProgramCount || ShAppearance.StartTilesAccent) return W8Accent();
-    if (!_stricmp(ShPrograms[Prog].Exe, "store.exe")) return RGB(0, 138, 0);     /* the Store's tile: green, as Windows 8's was */
+    if (!_stricmp(ShPrograms[Prog].Exe, "store.exe")) return RGB(0, 138, 0);
+    if (StoreAppTileColor(ShPrograms[Prog].Exe)) return StoreAppTileColor(ShPrograms[Prog].Exe);   /* the Store's apps: their own */     /* the Store's tile: green, as Windows 8's was */
     ULONG h = 5381;
     for (PCSTR q = ShPrograms[Prog].Exe; *q; q++) h = h * 33 + (UCHAR)(*q | 0x20);
     return pal[h % ARRAYSIZE(pal)];
@@ -1586,6 +1587,33 @@ static VOID W8EnsureTiles(VOID)
             if (ShPrograms[i].Category == PC_INSTALLED && ShProgramAvailable(&ShPrograms[i])) W8AddTile((int)i, TS_MEDIUM, 2);
     }
     W8Normalize();
+}
+
+static VOID W8Changed(VOID);
+/* the Apex Store installed an app: its tile, in a group at the end (as Windows 8 did) */
+VOID SmWin8PinNew(PCSTR Exe)
+{
+    W8EnsureTiles();
+    int p = W8ProgByExe(Exe);
+    if (p < 0) return;
+    int g = 0;
+    for (int i = 0; i < W8Count; i++) g = MAX(g, W8T[i].Group);
+    BOOLEAN own = FALSE;                            /* a group of the Store's apps, if there is one already */
+    for (int i = 0; i < W8Count; i++) if (W8T[i].Prog >= 0 && ShPrograms[W8T[i].Prog].StoreApp) { g = W8T[i].Group; own = TRUE; }
+    if (!own) g = MIN(g + 1, W8_GROUPS - 1);
+    if (W8AddTile(p, TS_MEDIUM, (UCHAR)g)) { W8Normalize(); W8Changed(); }
+    ShInvalidateStartMenu();
+}
+VOID SmWin8Unpin(PCSTR Exe)
+{
+    W8EnsureTiles();
+    int p = W8ProgByExe(Exe), i = p >= 0 ? W8FindTile(p) : -1;
+    if (i < 0) return;
+    for (int k = i; k + 1 < W8Count; k++) W8T[k] = W8T[k + 1];
+    W8Count--;
+    W8Normalize();
+    W8Changed();
+    ShInvalidateStartMenu();
 }
 
 /* [StartMenu] Tiles=n, Tile.1=explorer.exe,1,0 */
@@ -2113,7 +2141,8 @@ static VOID W8DrawTile(PSURFACE s, RECT r, int i, BOOLEAN Hot, BOOLEAN Pressed, 
         GdiFillRect(s, r, A(col, Alpha));
         GdiGradientRect(s, r, ARGB(Alpha * 22 / 255, 255, 255, 255), ARGB(0, 255, 255, 255));   /* a faint sheen */
         BOOLEAN live = !_stricmp(p->Exe, "timedate.cpl") && !small;
-        if (live) {
+        if (!live && StoreAppLiveTile(p->Exe, s, r, Alpha, small)) { }              /* the Store's apps' live tiles */
+        else if (live) {
             /* the live tile: the time, turning over to the date every few seconds */
             CHAR day[16], date[24], tm[8];
             W8DayAndDate(day, sizeof(day), date, sizeof(date), tm, sizeof(tm));

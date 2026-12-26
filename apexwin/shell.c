@@ -1531,6 +1531,7 @@ VOID ShInvalidate(RECT r)
 }
 
 static VOID BringToFront(PSHWINDOW w);
+PSHWINDOW ShFullScreenWindow(VOID) { return FullWin; }
 VOID ShSetFullScreen(PSHWINDOW w, BOOLEAN On)
 {
     if (On) { FullWin = w; BringToFront(w); }
@@ -3093,7 +3094,7 @@ static VOID SubInvoke(int Index)
 static VOID ToggleMenu(BOOLEAN Open)
 {
     if (MenuOpen == Open) return;
-    if (Open) { PcSettingsLeave(); StoreLeave(); }    /* ApexOS Touch: the Windows key leaves PC settings and the Store for the Start screen */
+    if (Open) { PcSettingsLeave(); StoreLeave(); MetroLeaveAll(); }   /* ApexOS Touch: the Windows key leaves PC settings, the Store and its apps for the Start screen */
     MenuOpen = Open;
     if (Open) { SmOpened(); MenuOpenedAt = KeQueryTickCount(); MenuSlowMo = ShiftDown ? 10 : 1; }
     ShInvalidate(Open ? MenuAnimArea() : InflateRectR(MenuRect(), 12));
@@ -4415,10 +4416,14 @@ static VOID HandleKey(PKEYBOARD_INPUT_DATA k)
         else if (code == 0x23 && ShStyle == STYLE_METRO) ShCharmsShow(3);            /* Win+H: Share */
         else if (code == 0x10 && ShStyle == STYLE_METRO) ShCharmsShow(4);            /* Win+Q: Search */
         else if (code == 0x31) ShAcShow(1);                  /* Win+N */
-        else if (code == 0x12) ShLaunchProgram(ShFindProgram("explorer.exe"));
-        else if (code == 0x13) { ToggleMenu(FALSE); ShShowRunDialog(); }
-        else if (code == 0x2F) { ToggleMenu(FALSE); ShShowClipHistory(); }          /* Win+V (Milestone 36) */
-        else if (code == 0x1F) { ToggleMenu(FALSE); ShShowSearch(); }               /* Win+S: Apex Search */
+        else {
+            /* the rest open on the desktop: a full-screen app (the Store, PC settings, a store app) steps aside first */
+            if ((code == 0x12 || code == 0x13 || code == 0x2F || code == 0x1F) && ShStyle == STYLE_METRO) { PcSettingsLeave(); StoreLeave(); MetroLeaveAll(); }
+            if (code == 0x12) ShLaunchProgram(ShFindProgram("explorer.exe"));
+            else if (code == 0x13) { ToggleMenu(FALSE); ShShowRunDialog(); }
+            else if (code == 0x2F) { ToggleMenu(FALSE); ShShowClipHistory(); }      /* Win+V (Milestone 36) */
+            else if (code == 0x1F) { ToggleMenu(FALSE); ShShowSearch(); }           /* Win+S: Apex Search */
+        }
         return;
     }
     if (ShCharmsKey(code, e0)) return;                   /* ApexOS Touch: the charms have the keyboard while they're out */
@@ -5764,6 +5769,7 @@ VOID DesktopThread(PVOID Context)
     ApxVerInitialize();
     PcSettingsInitialize();
     StoreInitialize();
+    StoreAppsInitialize();
     AppearanceInitialize();
     ScreenSaverInitialize();
     NotepadInitialize();

@@ -46,6 +46,17 @@ static const SH_PROGRAM BuiltIn[] = {
     { "CD Writing Wizard", "cdburn.exe", "Write the files waiting for the CD", &ShIcons.Cd, &CdWizWindow, NULL, PC_ACCESSORIES, FALSE },
     { "Getting Started", "welcomecenter", "Learn about ApexOS Touch and set up your computer", &ShIcons.Pc, &WelcomeWindow, NULL, PC_ACCESSORIES, FALSE },
     { "Apex Photo Gallery", "photogallery.exe", "View, rate, tag and show your pictures", &ShIcons.Photos, &PhotoGalleryWindow, NULL, PC_MAIN, FALSE },
+    /* the Apex Store's own (storeapps.c): there once the Store installs them */
+    { "Apex Weather", "weather.exe", "Today's weather and the days ahead", &StoreIcons.Weather, &WeatherWindow, NULL, PC_MAIN, FALSE, .StoreApp = TRUE },
+    { "Apex News", "news.exe", "The day's stories, by section", &StoreIcons.News, &NewsWindow, NULL, PC_MAIN, FALSE, .StoreApp = TRUE },
+    { "Apex Reader", "reader.exe", "Read text files and documents, page by page", &StoreIcons.Reader, &ReaderWindow, NULL, PC_MAIN, FALSE, .StoreApp = TRUE },
+    { "Apex Music Hub", "musichub.exe", "Your music: albums, artists and what's playing", &StoreIcons.Music, &MusicHubWindow, NULL, PC_MAIN, FALSE, .StoreApp = TRUE },
+    { "Apex Recipes", "recipes.exe", "Recipes, with a cooking mode you can read across the kitchen", &StoreIcons.Recipes, &RecipesWindow, NULL, PC_MAIN, FALSE, .StoreApp = TRUE },
+    { "Word Grid", "wordgrid.exe", "Find words in a grid of letters before the time runs out", &StoreIcons.WordGrid, &WordGridWindow, NULL, PC_GAMES, FALSE, .StoreApp = TRUE },
+    { "Rope Drop", "ropedrop.exe", "Cut the ropes to get the sweet to Nibbo", &StoreIcons.RopeDrop, &RopeDropWindow, NULL, PC_GAMES, FALSE, .StoreApp = TRUE },
+    { "Minefield Adventure", "minefield.exe", "Clear the field, then walk the explorer through it", &StoreIcons.Minefield, &MinefieldWindow, NULL, PC_GAMES, FALSE, .StoreApp = TRUE },
+    { "Tile Match Saga", "tilematch.exe", "Swap tiles to make rows of three", &StoreIcons.TileMatch, &TileMatchWindow, NULL, PC_GAMES, FALSE, .StoreApp = TRUE },
+    { "Sky Dash", "skydash.exe", "Fly the jetpack as far as you can", &StoreIcons.SkyDash, &SkyDashWindow, NULL, PC_GAMES, FALSE, .StoreApp = TRUE },
     { "Apex Store", "store.exe", "Apps and games from the Apex discs, and the ones built in", &ShIcons.Store, &StoreWindow, NULL, PC_MAIN, FALSE },
     { "Apex Calendar", "wincal.exe", "Your appointments by day and by month", &ShIcons.Clock, &CalendarWindow, NULL, PC_MAIN, FALSE },
     { "Contacts", "wab.exe", "The people you know: their e-mail, phone and address", &ShIcons.Users, &ContactsWindow, NULL, PC_ACCESSORIES, FALSE },
@@ -187,6 +198,7 @@ static BOOLEAN NotInApex99(const SH_PROGRAM *p)
 BOOLEAN ShProgramAvailable(const SH_PROGRAM *p)
 {
     if (NotInApex99(p)) return FALSE;
+    if (p->StoreApp && !StoreAppInstalled(p->Exe)) return FALSE;      /* the Apex Store installs it */
     if (p->DiscOnly && !KeHasBootOption("/BOOTMEDIA=CD")) return FALSE;
     if (p->Exe && !_stricmp(p->Exe, "livesetup")) {                   /* until Apex Live is installed (then its own Setup is listed) */
         if (!ShEditionHas(FEAT_ULTIMATE) || KeHasBootOption("/BOOTMEDIA=CD") || ShProductInstalled("Apex Live")) return FALSE;

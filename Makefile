@@ -158,6 +158,9 @@ $(B)/obj/kernel/acpi/%.o: kernel/acpi/%.c kernel/acpi/apxacpi.h $(wildcard ext/a
 $(B)/obj/%.o: %.c $(KERNEL_HDR) $(B)/gen/bootfont.h
 	@mkdir -p $(dir $@)
 	$(CC) $(KCFLAGS) -c $< -o $@
+# the Apex Store and its apps are built small: the kernel has to fit in front of the first partition (chkbootarea.py)
+STOREAPP_OBJS := $(addprefix $(B)/obj/apexwin/,store.o storeapps.o weather8.o news8.o reader8.o musichub.o recipes8.o wordgrid.o ropedrop.o minefield.o tilematch.o skydash.o)
+$(STOREAPP_OBJS): KCFLAGS := $(KCFLAGS) -Os
 
 # the bundled codecs use the x87 FPU (only the Desktop thread runs them) and small libc shims
 FPCFLAGS := $(filter-out -mgeneral-regs-only -Wall -Wextra,$(KCFLAGS)) $(X87) -Iapexwin/ext/libc -w
@@ -423,8 +426,9 @@ $(B)/ApexOS-Full-$(ARCH).iso: $(PX64_RT) $(PX64_FT) $(HOSTSETUP) $(B)/upgrade/SE
 
 # ApexOS Touch (the one disc): the system above, marked as ApexOS Touch - one product, which the code underneath
 # calls Professional on x86. Setup takes ApexOS Touch keys only (docs/ProductKeys.txt).
-$(B)/ApexOSTouch.iso: $(B)/ApexOS-Full-$(ARCH).iso Makefile tools/mkotf.py $(wildcard assets/plus99/*.JPG) $(B)/ApexOffice.iso
+$(B)/ApexOSTouch.iso: $(B)/ApexOS-Full-$(ARCH).iso Makefile tools/mkotf.py $(wildcard assets/plus99/*.JPG) $(B)/ApexOffice.iso tools/mkstoreapps.py
 	rm -rf $(B)/iso-touch && cp -r $(B)/iso $(B)/iso-touch
+	$(PY) tools/mkstoreapps.py $(B)/iso-touch/APEX/APPS   # the Apex Store's apps' icons, pictures and Word Grid's words
 	mkdir -p $(B)/iso-touch/APEX/EXTRAS && cp -r $(B)/office/disc $(B)/iso-touch/APEX/EXTRAS/OFFICE   # Apex Office: in the Apex Store, not on a disc of its own
 	printf 'Edition=Complete\r\nBundled=1\r\n' > $(B)/iso-touch/APEX/EXTRAS/OFFICE/EDITION.INI
 	$(PY) tools/mkotf.py $(B)/iso-touch/APEX/FONTS

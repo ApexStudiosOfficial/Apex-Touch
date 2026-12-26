@@ -189,6 +189,7 @@ typedef struct _SH_PROGRAM {
     PCWSTR Path;                /* ... an installed program's file (installed.c) */
     UCHAR Folder;               /* PC_INSTALLED: its Start menu folder (ShProgramFolders) */
     PCSTR Extensions;           /* installed: the file types it opens, ".rtf .txt" */
+    BOOLEAN StoreApp;           /* one of the Apex Store's apps: there once the Store installs it */
 } SH_PROGRAM;
 #define SH_MAX_PROGRAMS 160     /* the built-in programs (97 since ApexOS Touch) and the installed ones; programs.c checks it */
 extern SH_PROGRAM ShPrograms[SH_MAX_PROGRAMS];
@@ -557,6 +558,59 @@ extern SHWINDOW ContactsWindow, CalendarWindow;   /* contacts.c */
 extern SHWINDOW StoreWindow;                   /* store.c: the Apex Store */
 VOID    StoreInitialize(VOID);
 VOID    StoreLeave(VOID);                      /* the Windows key: the full-screen Store steps aside */
+/* storeapps.c: the Apex Store's own apps and games, and the full-screen Metro way they run */
+typedef struct {
+    PAPXIMAGE Weather, Weather16, News, News16, Reader, Reader16, Music, Music16, Recipes, Recipes16;
+    PAPXIMAGE WordGrid, WordGrid16, RopeDrop, RopeDrop16, Minefield, Minefield16, TileMatch, TileMatch16, SkyDash, SkyDash16;
+} STORE_ICONS;
+extern STORE_ICONS StoreIcons;
+extern SHWINDOW WeatherWindow, NewsWindow, ReaderWindow, MusicHubWindow, RecipesWindow;
+extern SHWINDOW WordGridWindow, RopeDropWindow, MinefieldWindow, TileMatchWindow, SkyDashWindow;
+VOID    StoreAppsInitialize(VOID);
+BOOLEAN StoreAppInstalled(PCSTR Exe);
+VOID    StoreAppSetInstalled(PCSTR Exe, BOOLEAN On);
+ULONG   StoreAppTileColor(PCSTR Exe);                /* 0: none of theirs */
+BOOLEAN StoreAppLiveTile(PCSTR Exe, PSURFACE s, RECT r, ULONG Alpha, BOOLEAN Small);
+ULONG   StoreRand(PULONG Seed);
+PAPXIMAGE StoreLoadPicture(PCWSTR Path, LONG W, LONG H);
+VOID    MetroInitWindow(PSHWINDOW w, PCSTR Title, PAPXIMAGE Icon);
+VOID    MetroOpened(PSHWINDOW w);
+VOID    MetroTick(PSHWINDOW w);
+VOID    MetroClose(PSHWINDOW w);
+VOID    MetroLeaveAll(VOID);
+BOOLEAN MetroQueryClose(PSHWINDOW w);
+BOOLEAN MetroKey(PSHWINDOW w, PKEY_EVENT k);
+PAPXFONT MetroFont(LONG Size);
+PAPXFONT MetroBold(LONG Size);
+LONG    MetroEase(ULONGLONG From, LONG Ms);
+LONG    MetroEnter(ULONGLONG From, int k);
+BOOLEAN MetroAnimating(ULONGLONG From);
+RECT    MetroBackRect(RECT c);
+VOID    MetroHeader(PSURFACE s, RECT c, PCSTR Title, BOOLEAN Back, BOOLEAN BackHot, ULONG Ink, LONG Off);
+typedef struct { PCSTR Label; int Glyph, Id; BOOLEAN Right; } METRO_BUTTON;
+RECT    MetroAppBarRect(RECT c);
+VOID    MetroAppBar(PSURFACE s, RECT c, const METRO_BUTTON *B, int n, int Hot, ULONG Back, ULONG Ink, LONG Rise);
+int     MetroAppBarHit(RECT c, const METRO_BUTTON *B, int n, LONG x, LONG y);
+enum { MG_BACK = 1, MG_NEXT, MG_REFRESH, MG_ADD, MG_REMOVE, MG_CLOSE, MG_PLAY, MG_PAUSE, MG_PREV, MG_SKIP, MG_SHUFFLE, MG_REPEAT,
+       MG_PIN, MG_SEARCH, MG_SETTINGS, MG_FAVORITE, MG_LIST, MG_GRID, MG_PLACE, MG_ZOOMIN, MG_ZOOMOUT, MG_FONT, MG_OPEN, MG_CHECK,
+       MG_HELP, MG_SHARE, MG_CLOCK, MG_MUSIC, MG_TROPHY };
+VOID    MetroGlyph(PSURFACE s, int g, LONG x, LONG y, ULONG c);
+VOID    WeatherInitialize(VOID);
+VOID    WeatherNow(PCHAR Temp, ULONG TS, PCHAR Cond, ULONG CS, PCHAR Place, ULONG PS);
+VOID    NewsInitialize(VOID);
+PCSTR   NewsHeadline(ULONG n);
+VOID    ReaderInitialize(VOID);
+VOID    ReaderOpenFile(PCWSTR Path);
+VOID    MusicHubInitialize(VOID);
+VOID    RecipesInitialize(VOID);
+VOID    WordGridInitialize(VOID);
+VOID    RopeDropInitialize(VOID);
+VOID    MinefieldInitialize(VOID);
+VOID    TileMatchInitialize(VOID);
+VOID    SkyDashInitialize(VOID);
+PSHWINDOW ShFullScreenWindow(VOID);
+VOID    SmWin8PinNew(PCSTR Exe);                     /* smlayout.c: a new app's tile, in a group at the end */
+VOID    SmWin8Unpin(PCSTR Exe);
 VOID    ShMinimizeWindow(PSHWINDOW w);
 VOID  ContactsInitialize(VOID);
 ULONG ShContactsList(PCHAR Out, ULONG Size);
